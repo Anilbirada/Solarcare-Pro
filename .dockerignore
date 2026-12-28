@@ -1,0 +1,12 @@
+.git
+.github
+web/node_modules
+web/android
+web/dist
+mobile_flutter
+backend/*.db
+backend/.env
+backend/__pycache__
+backend/.pytest_cache
+**/__pycache__
+*.pyc
