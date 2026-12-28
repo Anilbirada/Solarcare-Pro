@@ -1,0 +1,70 @@
+import React, { createContext, useContext, useEffect, useState } from 'react'
+import { apiRequest, AuthTokens, clearAuth, getStoredUser, saveAuth, UserInfo } from '../lib/api'
+
+interface AuthContextValue {
+  user: UserInfo | null
+  loading: boolean
+  login: (email: string, password: string) => Promise<void>
+  logout: () => Promise<void>
+  canFinancial: boolean
+  canManage: boolean
+  canInspect: boolean
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null)
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<UserInfo | null>(() => getStoredUser())
+  const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    const onUnauth = () => setUser(null)
+    window.addEventListener('solarcare:unauthorized', onUnauth)
+    return () => window.removeEventListener('solarcare:unauthorized', onUnauth)
+  }, [])
+
+  const login = async (email: string, password: string) => {
+    setLoading(true)
+    try {
+      const data = await apiRequest<AuthTokens>(
+        '/api/v1/auth/login',
+        { method: 'POST', body: JSON.stringify({ email, password }) },
+        false,
+      )
+      saveAuth(data)
+      setUser(data.user)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const logout = async () => {
+    const rt = localStorage.getItem('solarcare_refresh_token')
+    if (rt) {
+      try {
+        await apiRequest('/api/v1/auth/logout', { method: 'POST', body: JSON.stringify({ refresh_token: rt }) })
+      } catch {
+        // proceed clearing local state
+      }
+    }
+    clearAuth()
+    setUser(null)
+  }
+
+  const role = user?.role_name || ''
+  const canFinancial = ['owner', 'admin', 'accountant'].includes(role)
+  const canManage = ['owner', 'admin'].includes(role)
+  const canInspect = ['owner', 'admin', 'supervisor'].includes(role)
+
+  return (
+    <AuthContext.Provider value={{ user, loading, login, logout, canFinancial, canManage, canInspect }}>
+      {children}
+    </AuthContext.Provider>
+  )
+}
+
+export function useAuth() {
+  const ctx = useContext(AuthContext)
+  if (!ctx) throw new Error('useAuth must be used inside AuthProvider')
+  return ctx
+}

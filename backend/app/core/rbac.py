@@ -1,0 +1,141 @@
+"""Role-Based Access Control (RBAC) definitions for SolarCare Pro."""
+
+ROLE_OWNER = "owner"
+ROLE_ADMIN = "admin"
+ROLE_SUPERVISOR = "supervisor"
+ROLE_TEAM_LEADER = "team_leader"
+ROLE_WORKER = "worker"
+ROLE_ACCOUNTANT = "accountant"
+
+ALL_ROLES = [
+    ROLE_OWNER,
+    ROLE_ADMIN,
+    ROLE_SUPERVISOR,
+    ROLE_TEAM_LEADER,
+    ROLE_WORKER,
+    ROLE_ACCOUNTANT,
+]
+
+# Permission matrix per role
+ROLE_PERMISSIONS: dict[str, set[str]] = {
+    ROLE_OWNER: {"*"},
+    ROLE_ADMIN: {
+        "dashboard:view",
+        "dashboard:financial",
+        "customers:read",
+        "customers:write",
+        "plants:read",
+        "plants:write",
+        "contracts:read",
+        "contracts:write",
+        "jobs:read",
+        "jobs:write",
+        "jobs:approve",
+        "workforce:read",
+        "workforce:write",
+        "attendance:read",
+        "attendance:write",
+        "production:read",
+        "production:write",
+        "quality:read",
+        "quality:write",
+        "assets:read",
+        "assets:write",
+        "invoices:read",
+        "invoices:write",
+        "payments:read",
+        "payments:write",
+        "expenses:read",
+        "expenses:write",
+        "reports:ops",
+        "reports:financial",
+        "media:read",
+        "media:write",
+        "settings:read",
+        "settings:write",
+        "sync:write",
+        "audit:read",
+    },
+    ROLE_SUPERVISOR: {
+        "dashboard:view",
+        "customers:read",
+        "plants:read",
+        "contracts:read",
+        "jobs:read",
+        "jobs:write",
+        "jobs:approve",
+        "workforce:read",
+        "workforce:write",
+        "attendance:read",
+        "attendance:write",
+        "production:read",
+        "production:write",
+        "quality:read",
+        "quality:write",
+        "assets:read",
+        "assets:write",
+        "reports:ops",
+        "media:read",
+        "settings:read",
+        "sync:write",
+    },
+    ROLE_TEAM_LEADER: {
+        "dashboard:view",
+        "customers:read",
+        "plants:read",
+        "jobs:read",
+        "jobs:status",
+        "workforce:read",
+        "attendance:read",
+        "attendance:write",
+        "production:read",
+        "production:write",
+        "quality:read",
+        "assets:read",
+        "assets:fuel",
+        "media:read",
+        "settings:read",
+        "sync:write",
+    },
+    ROLE_WORKER: {
+        "dashboard:view",
+        "plants:read",
+        "jobs:read",
+        "attendance:self",
+        "production:read",
+        "media:read",
+        "settings:read",
+        "sync:write",
+    },
+    ROLE_ACCOUNTANT: {
+        "dashboard:view",
+        "dashboard:financial",
+        "customers:read",
+        "plants:read",
+        "contracts:read",
+        "jobs:read",
+        "workforce:read",
+        "attendance:read",
+        "production:read",
+        "quality:read",
+        "assets:read",
+        "invoices:read",
+        "invoices:write",
+        "payments:read",
+        "payments:write",
+        "expenses:read",
+        "expenses:write",
+        "reports:ops",
+        "reports:financial",
+        "media:read",
+        "settings:read",
+        "audit:read",
+    },
+}
+
+
+def has_permission(role_name: str, permission: str) -> bool:
+    perms = ROLE_PERMISSIONS.get(role_name, set())
+    if "*" in perms:
+        return True
+    return permission in perms

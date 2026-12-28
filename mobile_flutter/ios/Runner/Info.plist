@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleDisplayName</key>
+    <string>SolarCare Pro</string>
+    <key>CFBundleName</key>
+    <string>solarcare_pro</string>
+    <key>CFBundleIdentifier</key>
+    <string>in.solarcarepro.app</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.0.0</string>
+    <key>NSCameraUsageDescription</key>
+    <string>SolarCare Pro captures before-and-after cleaning photographs and quality inspection evidence.</string>
+    <key>NSPhotoLibraryUsageDescription</key>
+    <string>SolarCare Pro uploads site photographs, receipts, and solar farm media.</string>
+    <key>NSLocationWhenInUseUsageDescription</key>
+    <string>SolarCare Pro optionally records GPS location for consented field attendance and solar plant coordinates.</string>
+</dict>
+</plist>

@@ -1,0 +1,37 @@
+# Environment & secrets (NEVER commit)
+.env
+*.env
+!*.env.example
+*.env.local
+*.pem
+*.key
+*.keystore
+*.jks
+
+# Python & local SQLite DBs
+__pycache__/
+*.pyc
+.pytest_cache/
+*.db
+*.sqlite3
+backend/uploads/photos/*
+backend/uploads/documents/*
+backend/uploads/receipts/*
+backend/uploads/invoices/*
+!backend/uploads/media/*.jpg
+
+# Node & Web build artifacts
+web/node_modules/
+web/dist/
+
+# Android / Capacitor build artifacts (keep source & releases/SolarCarePro.apk)
+web/android/.gradle/
+web/android/build/
+web/android/app/build/
+web/android/capacitor-cordova-android-plugins/build/
+web/android/local.properties
+
+# Flutter build artifacts
+mobile_flutter/.dart_tool/
+mobile_flutter/build/
+mobile_flutter/.flutter-plugins*
