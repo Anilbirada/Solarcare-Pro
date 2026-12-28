@@ -6,9 +6,9 @@ const USER_KEY = 'solarcare_user'
 export function getServerBaseUrl(): string {
   const saved = (localStorage.getItem(SERVER_URL_KEY) || '').trim().replace(/\/+$/, '')
   if (saved) return saved
-  // When running inside Capacitor native Android/iOS WebView, default to Android emulator host or saved LAN IP
-  if (typeof window !== 'undefined' && (window.location.protocol === 'capacitor:' || window.location.hostname === 'localhost' && window.location.port === '')) {
-    return 'http://10.0.2.2:8000'
+  // When running inside Capacitor native Android/iOS WebView, connect directly to live Render production API
+  if (typeof window !== 'undefined' && (window.location.protocol === 'capacitor:' || (window.location.hostname === 'localhost' && window.location.port === ''))) {
+    return 'https://solarcare-pro.onrender.com'
   }
   return ''
 }
