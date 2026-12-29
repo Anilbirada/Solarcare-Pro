@@ -17,9 +17,11 @@ def generate_invoice_pdf(invoice_data: dict, company_settings: dict) -> bytes:
     if currency == "₹":
         currency = "Rs. "
 
-    story.append(Paragraph(f"<b>{company_settings.get('company_name', 'SolarCare Pro Services Pvt. Ltd.')}</b>", styles["Title"]))
-    story.append(Paragraph(f"{company_settings.get('company_address', '')}", styles["Normal"]))
-    story.append(Paragraph(f"GSTIN: {company_settings.get('company_gstin', 'N/A')} | Phone: {company_settings.get('company_phone', '')}", styles["Normal"]))
+    story.append(Paragraph(f"<b>{company_settings.get('company_name', 'SolarCare Pro')}</b>", styles["Title"]))
+    story.append(Paragraph(f"<b>Proprietor / Owner: {company_settings.get('owner_name', 'Basavaraj Biradar')}</b>", styles["Normal"]))
+    if company_settings.get("company_address"):
+        story.append(Paragraph(f"{company_settings.get('company_address')}", styles["Normal"]))
+    story.append(Paragraph(f"GSTIN: {company_settings.get('company_gstin') or 'N/A'} | Phone: {company_settings.get('company_phone') or 'N/A'}", styles["Normal"]))
     story.append(Spacer(1, 8))
 
     meta_table = Table(
@@ -122,6 +124,7 @@ def generate_report_pdf(title: str, summary_rows: list[tuple[str, str]], table_h
     styles = getSampleStyleSheet()
     story = [
         Paragraph(f"<b>SolarCare Pro — {title}</b>", styles["Title"]),
+        Paragraph("Authorized Business Owner: <b>Basavaraj Biradar</b>", styles["Normal"]),
         Spacer(1, 8),
     ]
 

@@ -1,7 +1,14 @@
 from datetime import date
+from decimal import Decimal, ROUND_HALF_UP
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
+
+TWOPLACES = Decimal("0.01")
+
+
+def _dec(val: Decimal | float | int | str) -> Decimal:
+    return Decimal(str(val)).quantize(TWOPLACES, rounding=ROUND_HALF_UP)
 
 from app.api.deps import require_permission
 from app.core.audit import log_audit
@@ -98,8 +105,8 @@ async def generate_invoice(
     if len(jobs) != len(set(payload.job_ids)):
         raise HTTPException(status_code=404, detail="One or more jobs were not found")
 
-    line_items: list[tuple[CleaningJob, int, float, float]] = []
-    subtotal = 0.0
+    line_items: list[tuple[CleaningJob, int, Decimal, Decimal]] = []
+    subtotal = Decimal("0.00")
     for j in jobs:
         if j.customer_id != payload.customer_id:
             raise HTTPException(status_code=400, detail=f"Job {j.job_code} does not belong to selected customer")
@@ -117,26 +124,28 @@ async def generate_invoice(
         if not qc or qc.accepted_panels <= 0:
             raise HTTPException(status_code=400, detail=f"Job {j.job_code} has no verified accepted panels")
 
-        rate = float(j.applicable_rate)
-        line_total = round(qc.accepted_panels * rate, 2)
-        subtotal = round(subtotal + line_total, 2)
+        rate = _dec(j.applicable_rate)
+        line_total = (Decimal(qc.accepted_panels) * rate).quantize(TWOPLACES, rounding=ROUND_HALF_UP)
+        subtotal = (subtotal + line_total).quantize(TWOPLACES, rounding=ROUND_HALF_UP)
         line_items.append((j, qc.accepted_panels, rate, line_total))
 
     settings_row = db.query(BusinessSetting).first()
-    gst_percent = payload.gst_percent if payload.gst_percent is not None else float(settings_row.default_gst_rate_percent if settings_row else 18.0)
+    gst_percent = _dec(payload.gst_percent if payload.gst_percent is not None else (settings_row.default_gst_rate_percent if settings_row else Decimal("18.00")))
     prefix = settings_row.invoice_prefix if settings_row else "SCP-INV"
 
-    taxable = max(0.0, round(subtotal + payload.additional_charges - payload.discount_amount, 2))
-    tax_amount = round(taxable * gst_percent / 100.0, 2)
+    add_charges = _dec(payload.additional_charges)
+    discount = _dec(payload.discount_amount)
+    taxable = max(Decimal("0.00"), (subtotal + add_charges - discount).quantize(TWOPLACES, rounding=ROUND_HALF_UP))
+    tax_amount = (taxable * gst_percent / Decimal("100")).quantize(TWOPLACES, rounding=ROUND_HALF_UP)
     if payload.is_interstate:
         igst = tax_amount
-        cgst = 0.0
-        sgst = 0.0
+        cgst = Decimal("0.00")
+        sgst = Decimal("0.00")
     else:
-        cgst = round(tax_amount / 2.0, 2)
-        sgst = round(tax_amount - cgst, 2)
-        igst = 0.0
-    total_amount = round(taxable + tax_amount, 2)
+        cgst = (tax_amount / Decimal("2")).quantize(TWOPLACES, rounding=ROUND_HALF_UP)
+        sgst = (tax_amount - cgst).quantize(TWOPLACES, rounding=ROUND_HALF_UP)
+        igst = Decimal("0.00")
+    total_amount = (taxable + tax_amount).quantize(TWOPLACES, rounding=ROUND_HALF_UP)
 
     count = db.query(Invoice).count() + 1
     inv_no = f"{prefix}-{payload.invoice_date.year}-{count:04d}"
@@ -204,7 +213,8 @@ def download_invoice_pdf(
         raise HTTPException(status_code=404, detail="Invoice not found")
     s = db.query(BusinessSetting).first()
     company_cfg = {
-        "company_name": s.company_name if s else "SolarCare Pro Services Pvt. Ltd.",
+        "company_name": s.company_name if s else "SolarCare Pro",
+        "owner_name": s.owner_name if s else "Basavaraj Biradar",
         "company_gstin": s.company_gstin if s else "",
         "company_address": s.company_address if s else "",
         "company_phone": s.company_phone if s else "",
@@ -229,7 +239,9 @@ async def record_payment(
         raise HTTPException(status_code=404, detail="Invoice not found")
     if inv.status == "cancelled":
         raise HTTPException(status_code=400, detail="Cannot record payment on a cancelled invoice")
-    if payload.amount > float(inv.balance_due) + 0.01:
+    pay_amt = _dec(payload.amount)
+    curr_balance = _dec(inv.balance_due)
+    if pay_amt > curr_balance:
         raise HTTPException(status_code=400, detail="Payment exceeds remaining invoice balance")
 
     count = db.query(Payment).count() + 1
@@ -243,7 +255,7 @@ async def record_payment(
         invoice_id=inv.id,
         customer_id=inv.customer_id,
         payment_date=payload.payment_date,
-        amount=payload.amount,
+        amount=pay_amt,
         payment_method=payload.payment_method,
         reference_number=payload.reference_number,
         notes=payload.notes,
@@ -251,9 +263,11 @@ async def record_payment(
     )
     db.add(pay)
 
-    inv.amount_paid = round(float(inv.amount_paid) + float(payload.amount), 2)
-    inv.balance_due = max(0.0, round(float(inv.total_amount) - float(inv.amount_paid), 2))
-    inv.status = "paid" if inv.balance_due <= 0.01 else "partial"
+    new_paid = (_dec(inv.amount_paid) + pay_amt).quantize(TWOPLACES, rounding=ROUND_HALF_UP)
+    new_due = max(Decimal("0.00"), (_dec(inv.total_amount) - new_paid).quantize(TWOPLACES, rounding=ROUND_HALF_UP))
+    inv.amount_paid = new_paid
+    inv.balance_due = new_due
+    inv.status = "paid" if new_due == Decimal("0.00") else "partial"
 
     db.flush()
     log_audit(db, user_id=current_user.id, action="record_payment", entity_type="payment", entity_id=pay.id, details={"amount": payload.amount})

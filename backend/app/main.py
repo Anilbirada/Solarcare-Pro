@@ -27,7 +27,7 @@ from app.core.database import Base, SessionLocal, engine
 from app.core.rate_limit import InMemoryRateLimitMiddleware
 from app.core.websocket import ws_manager
 import app.models  # noqa: F401
-from app.services.seed import bootstrap_system_data, seed_development_demo_data
+from app.services.seed import bootstrap_system_data
 
 
 @asynccontextmanager
@@ -36,8 +36,6 @@ async def lifespan(_app: FastAPI):
     db = SessionLocal()
     try:
         bootstrap_system_data(db)
-        if settings.SEED_DEV_DATA and settings.APP_ENV != "production":
-            seed_development_demo_data(db)
     finally:
         db.close()
     yield

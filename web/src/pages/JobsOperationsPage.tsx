@@ -405,7 +405,16 @@ export function JobsOperationsPage() {
       {subTab === 'jobs' && (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
           <div className="lg:col-span-2 space-y-3">
-            {jobs.map((j) => (
+            {jobs.length === 0 ? (
+              <div className="bg-white rounded-2xl p-8 text-center border border-slate-200 space-y-2">
+                <p className="text-slate-700 font-bold text-base">
+                  No cleaning jobs scheduled. Create your first cleaning job.
+                </p>
+                <p className="text-xs text-slate-500">
+                  Select a registered solar plant, block, team, tractor, and cleaning date on the right.
+                </p>
+              </div>
+            ) : jobs.map((j) => (
               <div key={j.id} className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
@@ -592,6 +601,22 @@ export function JobsOperationsPage() {
 
       {subTab === 'team' && (
         <div className="space-y-5">
+          {employees.length === 0 && (
+            <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-5 space-y-2">
+              <h3 className="text-sm font-extrabold text-emerald-900">
+                First-Time Cleaning Team Onboarding (4 Core Roles)
+              </h3>
+              <p className="text-xs text-emerald-800">
+                Register your actual field workers below and assign each responsibility:
+              </p>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-xs font-bold text-emerald-900">
+                <div className="bg-white/80 rounded-xl p-2.5 border border-emerald-200">1. Water-Pressure Spraying</div>
+                <div className="bg-white/80 rounded-xl p-2.5 border border-emerald-200">2. Solar Panel Brushing</div>
+                <div className="bg-white/80 rounded-xl p-2.5 border border-emerald-200">3. Wiper Cleaning</div>
+                <div className="bg-white/80 rounded-xl p-2.5 border border-emerald-200">4. Final Soft Cleaning & Inspection</div>
+              </div>
+            </div>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {employees.map((e) => (
               <div key={e.id} className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col justify-between">

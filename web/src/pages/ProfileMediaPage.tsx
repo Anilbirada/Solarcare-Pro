@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Database, Image, LogOut, Settings, Shield, Sliders, Smartphone, Upload, UserPlus } from 'lucide-react'
+import { Image, LogOut, Settings, Shield, Sliders, Smartphone, Upload, UserPlus } from 'lucide-react'
 import { apiRequest, getServerBaseUrl } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
 
@@ -28,7 +28,7 @@ export function ProfileMediaPage({
   const [uploadFile, setUploadFile] = useState<File | null>(null)
   const [newUserName, setNewUserName] = useState('')
   const [newUserEmail, setNewUserEmail] = useState('')
-  const [newUserPass, setNewUserPass] = useState('SolarCare@2026')
+  const [newUserPass, setNewUserPass] = useState('')
   const [newUserRole, setNewUserRole] = useState('supervisor')
 
   const load = async () => {
@@ -59,22 +59,6 @@ export function ProfileMediaPage({
       })
       setCfg(updated)
       setMsg('Business configuration saved.')
-      onDataChanged()
-    } catch (e: any) {
-      setErr(e.message)
-    }
-  }
-
-  const seedDemoData = async () => {
-    setErr('')
-    setMsg('')
-    try {
-      const res = await apiRequest('/api/v1/settings/seed-dev-data', { method: 'POST' })
-      setMsg(
-        res.status === 'seeded'
-          ? 'Loaded development demo dataset (Baramati 450 kW Plant + 4-Worker Tractor Crew).'
-          : 'Development dataset is already loaded.',
-      )
       onDataChanged()
     } catch (e: any) {
       setErr(e.message)
@@ -143,14 +127,6 @@ export function ProfileMediaPage({
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          {canManage && (
-            <button
-              onClick={seedDemoData}
-              className="px-4 py-2.5 rounded-xl bg-sky-50 text-sky-700 border border-sky-200 text-xs font-extrabold flex items-center gap-1.5 hover:bg-sky-100"
-            >
-              <Database className="w-4 h-4" /> Load Dev Demo Data
-            </button>
-          )}
           <button
             onClick={logout}
             className="px-4 py-2.5 rounded-xl bg-rose-50 text-rose-700 border border-rose-200 text-xs font-extrabold flex items-center gap-1.5 hover:bg-rose-100"
@@ -236,6 +212,22 @@ export function ProfileMediaPage({
             <div>
               <label className="text-xs font-bold text-slate-500">Company Name</label>
               <input value={cfg.company_name} onChange={(e) => setCfg({ ...cfg, company_name: e.target.value })} className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-slate-500">Business Owner</label>
+              <input value={cfg.owner_name || 'Basavaraj Biradar'} onChange={(e) => setCfg({ ...cfg, owner_name: e.target.value })} className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-slate-500">Business Phone</label>
+              <input value={cfg.company_phone || ''} onChange={(e) => setCfg({ ...cfg, company_phone: e.target.value })} placeholder="+91 ..." className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-slate-500">Business Email</label>
+              <input value={cfg.company_email || ''} onChange={(e) => setCfg({ ...cfg, company_email: e.target.value })} placeholder="owner@domain.com" className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="text-xs font-bold text-slate-500">Business Address</label>
+              <input value={cfg.company_address || ''} onChange={(e) => setCfg({ ...cfg, company_address: e.target.value })} placeholder="Registered office address" className="w-full mt-1 px-3 py-2 rounded-xl border border-slate-300 text-sm" />
             </div>
             <div>
               <label className="text-xs font-bold text-slate-500">Default Rate (₹/Panel)</label>

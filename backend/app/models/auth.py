@@ -81,13 +81,16 @@ class BusinessSetting(Base):
     __tablename__ = "business_settings"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    company_name: Mapped[str] = mapped_column(String(150), default="SolarCare Pro Services Pvt. Ltd.")
+    company_name: Mapped[str] = mapped_column(String(150), default="SolarCare Pro")
+    owner_name: Mapped[str] = mapped_column(String(150), default="Basavaraj Biradar")
     company_gstin: Mapped[str | None] = mapped_column(String(30), nullable=True)
     company_address: Mapped[str | None] = mapped_column(Text, nullable=True)
     company_phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
     company_email: Mapped[str | None] = mapped_column(String(150), nullable=True)
     currency_symbol: Mapped[str] = mapped_column(String(10), default="₹")
     currency_code: Mapped[str] = mapped_column(String(10), default="INR")
+    timezone: Mapped[str] = mapped_column(String(60), default="Asia/Kolkata")
+    date_format: Mapped[str] = mapped_column(String(20), default="DD-MM-YYYY")
     default_cleaning_rate_per_panel: Mapped[float] = mapped_column(Numeric(10, 2), default=1.30)
     default_working_hours_per_day: Mapped[float] = mapped_column(Numeric(5, 2), default=8.0)
     default_working_days_per_month: Mapped[int] = mapped_column(Integer, default=28)

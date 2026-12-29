@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
-import { Download, FileSpreadsheet, FileText, IndianRupee, Plus, Receipt, ShieldAlert } from 'lucide-react'
+import { Download, FileSpreadsheet, FileText, IndianRupee, MessageCircle, Plus, Receipt, ShieldAlert } from 'lucide-react'
 import { apiRequest, downloadProtectedFile } from '../lib/api'
+import { formatDateIN } from '../lib/format'
 import { useAuth } from '../context/AuthContext'
 
 export function ReportsFinancePage() {
@@ -193,7 +194,14 @@ export function ReportsFinancePage() {
           )}
 
           <div className="space-y-3">
-            {invoices.map((inv) => (
+            {invoices.length === 0 ? (
+              <div className="bg-white rounded-2xl p-8 text-center border border-slate-200 space-y-2">
+                <p className="text-slate-700 font-bold text-base">No invoices available yet.</p>
+                <p className="text-xs text-slate-500">
+                  Approve a completed cleaning job in Quality Control to generate your first GST tax invoice.
+                </p>
+              </div>
+            ) : invoices.map((inv) => (
               <div key={inv.id} className="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <div className="flex items-center gap-2">
@@ -205,11 +213,11 @@ export function ReportsFinancePage() {
                   </div>
                   <p className="text-sm font-semibold text-slate-700 mt-1">{inv.customer_name}</p>
                   <p className="text-xs text-slate-500">
-                    Date: {inv.invoice_date} • Subtotal: ₹{inv.subtotal} • GST ({inv.gst_percent}%): ₹{inv.tax_amount}
+                    Date: {formatDateIN(inv.invoice_date)} • Due: {formatDateIN(inv.due_date)} • Subtotal: ₹{inv.subtotal} • GST ({inv.gst_percent}%): ₹{inv.tax_amount}
                   </p>
                 </div>
-                <div className="flex items-center gap-3">
-                  <div className="text-right">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="text-right mr-1">
                     <p className="text-lg font-extrabold text-slate-900">₹{inv.total_amount.toLocaleString('en-IN')}</p>
                     <p className="text-xs font-bold text-amber-700">Due: ₹{inv.balance_due.toLocaleString('en-IN')}</p>
                   </div>
@@ -219,6 +227,16 @@ export function ReportsFinancePage() {
                   >
                     <Download className="w-3.5 h-3.5" /> PDF
                   </button>
+                  <a
+                    href={`https://wa.me/?text=${encodeURIComponent(
+                      `SolarCare Pro (Owner: Basavaraj Biradar)\nTax Invoice: ${inv.invoice_number}\nCustomer: ${inv.customer_name}\nDate: ${formatDateIN(inv.invoice_date)}\nTotal Amount: ₹${inv.total_amount}\nBalance Due: ₹${inv.balance_due}\nThank you for your business!`,
+                    )}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-3 py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-bold flex items-center gap-1"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
+                  </a>
                   {inv.balance_due > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5">
                       <input

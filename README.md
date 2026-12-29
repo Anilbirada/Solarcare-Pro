@@ -99,10 +99,10 @@ npm run dev
 - **API Swagger Docs**: `http://127.0.0.1:8000/docs`
 - **Health Endpoint**: `http://127.0.0.1:8000/health`
 
-### Initial Owner Credentials
-- **Email**: `owner@solarcarepro.in`
-- **Password**: `SolarCare@2026` *(change immediately in production)*
-- **Clean Production Default**: Zero fake customer or payment records are created by default. To explore with the 450 kW (819 × 550W) Baramati solar plant and 4-worker tractor crew sample data in development, sign in as Owner → **Profile → Load Dev Demo Data**.
+### First-Time Production Owner Setup (Basavaraj Biradar)
+- **Zero Demo Data / Zero Hardcoded Passwords**: Fresh production installations contain no dummy users, fake customers, or sample invoices.
+- **First-Time Onboarding**: Open `https://solarcare-pro.onrender.com` (or the signed Android APK `releases/SolarCarePro-release.apk`). The application automatically detects first-time setup and guides **Basavaraj Biradar** to create the official **Super Admin** account with his real mobile number, business email, and strong password.
+- Once created, `/api/v1/auth/owner-setup` locks permanently (`403 Forbidden`), and all additional staff accounts (Admin, Supervisor, Team Leader, Workers, Accountant) are created securely by the Owner/Admin inside **Profile → Create Staff User Account**.
 
 ---
 

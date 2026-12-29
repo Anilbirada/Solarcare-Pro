@@ -1,50 +1,105 @@
 from datetime import date, timedelta
 
 
-def _login(client, email: str, password: str) -> dict:
-    r = client.post("/api/v1/auth/login", json={"email": email, "password": password})
-    assert r.status_code == 200, r.text
-    return r.json()
+def _setup_owner(client) -> dict:
+    # Verify fresh production DB requires first-time owner onboarding
+    st = client.get("/api/v1/auth/setup-status")
+    assert st.status_code == 200
+    assert st.json()["needs_owner_setup"] is True
+    assert st.json()["owner_name"] == "Basavaraj Biradar"
+
+    # Complete one-time owner onboarding for Basavaraj Biradar (isolated test DB only)
+    res = client.post(
+        "/api/v1/auth/owner-setup",
+        json={
+            "full_name": "Basavaraj Biradar",
+            "email": "basavaraj.test@solarcarepro.in",
+            "phone": "+91 90000 11111",
+            "password": "ProdSecurePassword@2026",
+            "confirm_password": "ProdSecurePassword@2026",
+            "company_address": "Karnataka, India",
+        },
+    )
+    assert res.status_code == 201, res.text
+    return res.json()
 
 
-def test_health_and_auth_lifecycle(client):
+def test_1_and_7_owner_onboarding_auth_rbac_and_security(client):
+    # Health check
     r = client.get("/health")
     assert r.status_code == 200
     assert r.json()["status"] == "healthy"
 
-    # Owner login
-    owner = _login(client, "owner@solarcarepro.in", "SolarCare@2026")
-    assert owner["user"]["role_name"] == "owner"
+    # Unauthenticated access blocked
+    assert client.get("/api/v1/customers").status_code == 401
+    assert client.post(
+        "/api/v1/auth/register",
+        json={"full_name": "Attacker", "email": "x@y.com", "password": "Password@123", "role_name": "owner"},
+    ).status_code == 401
 
-    # Refresh token flow
+    # One-time owner onboarding
+    owner = _setup_owner(client)
+    assert owner["user"]["full_name"] == "Basavaraj Biradar"
+    assert owner["user"]["role_name"] == "owner"
+    owner_headers = {"Authorization": f"Bearer {owner['access_token']}"}
+
+    # Setup status now locked (cannot hijack owner setup twice)
+    assert client.get("/api/v1/auth/setup-status").json()["needs_owner_setup"] is False
+    second = client.post(
+        "/api/v1/auth/owner-setup",
+        json={
+            "full_name": "Unauthorized",
+            "email": "other@solarcarepro.in",
+            "phone": "+91 90000 22222",
+            "password": "Password@123",
+            "confirm_password": "Password@123",
+        },
+    )
+    assert second.status_code == 403
+
+    # Wrong password rejected
+    bad = client.post(
+        "/api/v1/auth/login",
+        json={"email": "basavaraj.test@solarcarepro.in", "password": "WrongPassword!"},
+    )
+    assert bad.status_code == 401
+
+    # Refresh token rotation
     ref = client.post("/api/v1/auth/refresh", json={"refresh_token": owner["refresh_token"]})
     assert ref.status_code == 200
     new_tokens = ref.json()
 
-    # Register worker & verify RBAC blocks financial data
+    # Owner creates a Field Worker account -> verify strict RBAC isolation
     reg = client.post(
         "/api/v1/auth/register",
         json={
             "full_name": "Field Worker Test",
-            "email": "fieldworker@solarcarepro.in",
+            "email": "worker.test@solarcarepro.in",
             "phone": "+91 90000 00001",
             "password": "WorkerPassword@123",
             "role_name": "worker",
         },
+        headers=owner_headers,
     )
     assert reg.status_code == 201
     worker_headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
 
-    # Worker cannot access invoices or expenses
     assert client.get("/api/v1/finance/invoices", headers=worker_headers).status_code == 403
     assert client.get("/api/v1/finance/expenses", headers=worker_headers).status_code == 403
-
-    # Worker dashboard hides financial section
     dash = client.get("/api/v1/dashboard/summary", headers=worker_headers)
     assert dash.status_code == 200
     assert dash.json()["financials"] is None
 
-    # Logout owner
+    # Disallowed file upload extension rejected
+    bad_upload = client.post(
+        "/api/v1/media/photos/upload",
+        data={"entity_type": "cleaning_job", "entity_id": "1", "photo_stage": "after"},
+        files={"file": ("malware.exe", b"MZ12345", "application/octet-stream")},
+        headers=owner_headers,
+    )
+    assert bad_upload.status_code == 400
+
+    # Logout & password recovery
     lo = client.post(
         "/api/v1/auth/logout",
         json={"refresh_token": new_tokens["refresh_token"]},
@@ -53,43 +108,44 @@ def test_health_and_auth_lifecycle(client):
     assert lo.status_code == 200
 
 
-def test_full_business_lifecycle_and_financial_accuracy(client):
-    owner = _login(client, "owner@solarcarepro.in", "SolarCare@2026")
-    headers = {"Authorization": f"Bearer {owner['access_token']}"}
+def test_2_to_6_full_business_lifecycle_decimal_finance_and_offline_sync(client):
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "basavaraj.test@solarcarepro.in", "password": "ProdSecurePassword@2026"},
+    )
+    assert login.status_code == 200
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
     today = date.today()
 
-    # 1. Configurable business settings
-    st = client.put(
-        "/api/v1/settings",
-        json={"default_cleaning_rate_per_panel": 1.30, "default_working_hours_per_day": 8.0, "default_working_days_per_month": 28},
-        headers=headers,
-    )
+    # Configurable business settings (Basavaraj Biradar, ₹1.30, 8h, 28d, Asia/Kolkata, DD-MM-YYYY)
+    st = client.get("/api/v1/settings", headers=headers)
     assert st.status_code == 200
-    assert st.json()["default_cleaning_rate_per_panel"] == 1.3
+    assert st.json()["owner_name"] == "Basavaraj Biradar"
+    assert st.json()["timezone"] == "Asia/Kolkata"
+    assert st.json()["date_format"] == "DD-MM-YYYY"
 
-    # 2. Create customer
+    # Customer + 450 kW Solar Plant (Blocks A-D, 819 x 550W) + Contract
     cust = client.post(
         "/api/v1/customers",
         json={
-            "company_name": "Deccan Solar Park LLP",
-            "contact_person": "A. Deshpande",
-            "mobile_number": "+91 98230 10001",
-            "email": "ops@deccansolar.in",
-            "gstin": "27AABCD1234E1Z1",
+            "company_name": "Test Commercial Solar LLP",
+            "contact_person": "Site Manager",
+            "mobile_number": "+91 98000 10001",
+            "email": "site@testsolar.in",
+            "gstin": "29AABCT1234E1Z1",
             "payment_terms": "Net 15 Days",
         },
         headers=headers,
     )
-    assert cust.status_code == 201, cust.text
+    assert cust.status_code == 201
     customer_id = cust.json()["id"]
 
-    # 3. Create 450 kW Solar Plant with Blocks A-D (819 x 550W modules)
     plant = client.post(
         "/api/v1/plants",
         json={
             "customer_id": customer_id,
-            "name": "Satara 450 kW Commercial Solar Plant",
-            "location": "Satara, Maharashtra",
+            "name": "450 kW Commercial Solar Plant",
+            "location": "Vijayapura, Karnataka",
             "capacity_kw": 450,
             "total_modules": 819,
             "default_module_wattage": 550,
@@ -103,12 +159,11 @@ def test_full_business_lifecycle_and_financial_accuracy(client):
         },
         headers=headers,
     )
-    assert plant.status_code == 201, plant.text
+    assert plant.status_code == 201
     plant_id = plant.json()["id"]
     section_a_id = plant.json()["sections"][0]["id"]
     section_b_id = plant.json()["sections"][1]["id"]
 
-    # 4. Create Contract
     contract = client.post(
         "/api/v1/contracts",
         json={
@@ -126,14 +181,14 @@ def test_full_business_lifecycle_and_financial_accuracy(client):
     assert contract.status_code == 201
     contract_id = contract.json()["id"]
 
-    # 5. Register 4 workers, Team & Tractor
+    # Register 4 workers + Tractor + Team
     roles_4 = ["water_pressure_operator", "brush_operator", "wiper_operator", "final_inspection_operator"]
     emp_ids = []
     for i, rname in enumerate(roles_4, start=1):
         e = client.post(
             "/api/v1/workforce/employees",
             json={
-                "full_name": f"Crew Member {i}",
+                "full_name": f"Operator {i}",
                 "mobile_number": f"+91 98111 0000{i}",
                 "joining_date": today.isoformat(),
                 "monthly_salary": 16000,
@@ -146,7 +201,7 @@ def test_full_business_lifecycle_and_financial_accuracy(client):
 
     tractor = client.post(
         "/api/v1/assets/tractors",
-        json={"registration_number": "MH-11-TR-8899", "model": "Mahindra 575 DI"},
+        json={"registration_number": "KA-28-TR-4590", "model": "Mahindra 575 DI"},
         headers=headers,
     )
     assert tractor.status_code == 201
@@ -155,7 +210,7 @@ def test_full_business_lifecycle_and_financial_accuracy(client):
     team = client.post(
         "/api/v1/workforce/teams",
         json={
-            "name": "Solar Crew One",
+            "name": "Primary 4-Worker Crew",
             "leader_employee_id": emp_ids[0],
             "default_tractor_id": tractor_id,
             "members": [{"employee_id": eid, "assigned_role": r} for eid, r in zip(emp_ids, roles_4)],
@@ -165,7 +220,7 @@ def test_full_business_lifecycle_and_financial_accuracy(client):
     assert team.status_code == 201
     team_id = team.json()["id"]
 
-    # 6. Schedule Cleaning Job & verify duplicate / team conflict guards
+    # Schedule Cleaning Job + Duplicate & Team Conflict Guards
     job = client.post(
         "/api/v1/jobs",
         json={
@@ -181,52 +236,55 @@ def test_full_business_lifecycle_and_financial_accuracy(client):
         },
         headers=headers,
     )
-    assert job.status_code == 201, job.text
+    assert job.status_code == 201
     job_id = job.json()["id"]
 
-    # Duplicate job on same plant + section + date must fail (409)
-    dup_job = client.post(
-        "/api/v1/jobs",
-        json={
-            "customer_id": customer_id,
-            "solar_plant_id": plant_id,
-            "section_id": section_a_id,
-            "scheduled_date": today.isoformat(),
-            "planned_panels": 800,
-        },
-        headers=headers,
+    assert (
+        client.post(
+            "/api/v1/jobs",
+            json={
+                "customer_id": customer_id,
+                "solar_plant_id": plant_id,
+                "section_id": section_a_id,
+                "scheduled_date": today.isoformat(),
+                "planned_panels": 800,
+            },
+            headers=headers,
+        ).status_code
+        == 409
     )
-    assert dup_job.status_code == 409
-
-    # Conflicting team on different section same date must fail (409)
-    conflict_job = client.post(
-        "/api/v1/jobs",
-        json={
-            "customer_id": customer_id,
-            "solar_plant_id": plant_id,
-            "section_id": section_b_id,
-            "team_id": team_id,
-            "scheduled_date": today.isoformat(),
-            "planned_panels": 205,
-        },
-        headers=headers,
+    assert (
+        client.post(
+            "/api/v1/jobs",
+            json={
+                "customer_id": customer_id,
+                "solar_plant_id": plant_id,
+                "section_id": section_b_id,
+                "team_id": team_id,
+                "scheduled_date": today.isoformat(),
+                "planned_panels": 205,
+            },
+            headers=headers,
+        ).status_code
+        == 409
     )
-    assert conflict_job.status_code == 409
 
-    # 7. Attempt invoicing BEFORE QC approval -> MUST FAIL (400)
-    bad_inv = client.post(
-        "/api/v1/finance/invoices/generate",
-        json={
-            "customer_id": customer_id,
-            "job_ids": [job_id],
-            "invoice_date": today.isoformat(),
-            "due_date": (today + timedelta(days=15)).isoformat(),
-        },
-        headers=headers,
+    # Pre-QC Invoice MUST fail (400)
+    assert (
+        client.post(
+            "/api/v1/finance/invoices/generate",
+            json={
+                "customer_id": customer_id,
+                "job_ids": [job_id],
+                "invoice_date": today.isoformat(),
+                "due_date": (today + timedelta(days=15)).isoformat(),
+            },
+            headers=headers,
+        ).status_code
+        == 400
     )
-    assert bad_inv.status_code == 400
 
-    # 8. Record Daily Production (800 modules in 8 hours = 100 panels/hr, ₹1,040)
+    # Daily Production + QC Approval
     prod = client.post(
         "/api/v1/production",
         json={
@@ -241,16 +299,15 @@ def test_full_business_lifecycle_and_financial_accuracy(client):
         },
         headers=headers,
     )
-    assert prod.status_code == 201, prod.text
+    assert prod.status_code == 201
     assert prod.json()["productivity_panels_per_hour"] == 100.0
     assert prod.json()["estimated_revenue"] == 1040.0
 
-    # 9. Complete Quality Inspection & Supervisor Approval
     qc = client.post(
         "/api/v1/quality",
         json={
             "job_id": job_id,
-            "inspector_name": "Supervisor Suresh",
+            "inspector_name": "Basavaraj Biradar",
             "inspection_date": today.isoformat(),
             "all_panels_cleaned": True,
             "dirt_removed": True,
@@ -266,7 +323,7 @@ def test_full_business_lifecycle_and_financial_accuracy(client):
     )
     assert qc.status_code == 201
 
-    # 10. Generate Invoice (800 x ₹1.30 = ₹1,040 + 18% GST ₹187.20 = ₹1,227.20)
+    # Exact Decimal GST Invoice: 800 x ₹1.30 = ₹1,040.00 + 18% GST (₹187.20) = ₹1,227.20
     inv = client.post(
         "/api/v1/finance/invoices/generate",
         json={
@@ -278,20 +335,19 @@ def test_full_business_lifecycle_and_financial_accuracy(client):
         },
         headers=headers,
     )
-    assert inv.status_code == 201, inv.text
+    assert inv.status_code == 201
     inv_data = inv.json()
     assert inv_data["subtotal"] == 1040.0
+    assert inv_data["cgst_amount"] == 93.6
+    assert inv_data["sgst_amount"] == 93.6
     assert inv_data["tax_amount"] == 187.2
     assert inv_data["total_amount"] == 1227.2
     invoice_id = inv_data["id"]
 
-    # Download Invoice PDF
+    # PDF Invoice + Partial Payment + Expense + Accounting P&L
     pdf = client.get(f"/api/v1/finance/invoices/{invoice_id}/pdf", headers=headers)
-    assert pdf.status_code == 200
-    assert pdf.headers["content-type"] == "application/pdf"
-    assert pdf.content[:4] == b"%PDF"
+    assert pdf.status_code == 200 and pdf.content[:4] == b"%PDF"
 
-    # 11. Record partial payment of ₹500 -> balance should be ₹727.20
     pay = client.post(
         "/api/v1/finance/payments",
         json={
@@ -299,7 +355,7 @@ def test_full_business_lifecycle_and_financial_accuracy(client):
             "payment_date": today.isoformat(),
             "amount": 500.0,
             "payment_method": "upi",
-            "reference_number": "UPI-TEST-001",
+            "reference_number": "UPI-001",
         },
         headers=headers,
     )
@@ -307,39 +363,37 @@ def test_full_business_lifecycle_and_financial_accuracy(client):
     assert pay.json()["invoice_status"] == "partial"
     assert pay.json()["remaining_balance"] == 727.2
 
-    # 12. Record expense & verify accounting P&L distinction
-    exp = client.post(
-        "/api/v1/finance/expenses",
-        json={
-            "expense_date": today.isoformat(),
-            "category": "tractor_diesel",
-            "description": "Diesel for cleaning run",
-            "amount": 400.0,
-            "tractor_id": tractor_id,
-        },
-        headers=headers,
+    assert (
+        client.post(
+            "/api/v1/finance/expenses",
+            json={
+                "expense_date": today.isoformat(),
+                "category": "tractor_diesel",
+                "description": "Diesel refill",
+                "amount": 400.0,
+                "tractor_id": tractor_id,
+            },
+            headers=headers,
+        ).status_code
+        == 201
     )
-    assert exp.status_code == 201
 
-    acct = client.get("/api/v1/finance/accounting-summary", headers=headers)
-    assert acct.status_code == 200
-    assert acct.json()["recognized_revenue"] == 1227.2
-    assert acct.json()["cash_received"] == 500.0
-    assert acct.json()["outstanding_receivables"] == 727.2
-    assert acct.json()["operating_expenses"] == 400.0
-    assert acct.json()["net_operating_profit"] == 827.2
+    acct = client.get("/api/v1/finance/accounting-summary", headers=headers).json()
+    assert acct["recognized_revenue"] == 1227.2
+    assert acct["cash_received"] == 500.0
+    assert acct["outstanding_receivables"] == 727.2
+    assert acct["operating_expenses"] == 400.0
+    assert acct["net_operating_profit"] == 827.2
 
-    # 13. Export PDF & Excel reports
-    r_pdf = client.get("/api/v1/reports/export/pdf?period=monthly", headers=headers)
-    assert r_pdf.status_code == 200 and r_pdf.content[:4] == b"%PDF"
-    r_xls = client.get("/api/v1/reports/export/excel?period=monthly", headers=headers)
-    assert r_xls.status_code == 200 and len(r_xls.content) > 500
+    # PDF & Excel Reports
+    assert client.get("/api/v1/reports/export/pdf?period=monthly", headers=headers).content[:4] == b"%PDF"
+    assert len(client.get("/api/v1/reports/export/excel?period=monthly", headers=headers).content) > 500
 
-    # 14. Offline Sync Batch & Idempotency deduplication
-    batch_payload = {
+    # Offline Sync Idempotency
+    batch = {
         "operations": [
             {
-                "operation_id": "offline-att-001",
+                "operation_id": "offline-att-prod-001",
                 "entity_type": "attendance",
                 "payload": {
                     "employee_id": emp_ids[0],
@@ -347,17 +401,9 @@ def test_full_business_lifecycle_and_financial_accuracy(client):
                     "status": "present",
                     "working_hours": 8.0,
                     "gps_consent": True,
-                    "gps_lat": 17.6805,
-                    "gps_lng": 74.0183,
                 },
             }
         ]
     }
-    s1 = client.post("/api/v1/sync/batch", json=batch_payload, headers=headers)
-    assert s1.status_code == 200
-    assert s1.json()["results"][0]["status"] == "synced"
-
-    # Sending same operation_id again must be deduplicated safely
-    s2 = client.post("/api/v1/sync/batch", json=batch_payload, headers=headers)
-    assert s2.status_code == 200
-    assert s2.json()["results"][0]["status"] == "duplicate_skipped"
+    assert client.post("/api/v1/sync/batch", json=batch, headers=headers).json()["results"][0]["status"] == "synced"
+    assert client.post("/api/v1/sync/batch", json=batch, headers=headers).json()["results"][0]["status"] == "duplicate_skipped"

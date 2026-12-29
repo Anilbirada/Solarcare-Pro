@@ -86,14 +86,14 @@ export function DashboardPage({ refreshSignal, lowBandwidth, onNavigate }: Dashb
         <div className="relative z-10 p-6 sm:p-7 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
             <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider bg-white/20 px-3 py-1 rounded-full">
-              <Sun className="w-3.5 h-3.5 text-amber-300" /> Live Operations Center
+              <Sun className="w-3.5 h-3.5 text-amber-300" /> {data?.business?.company_name || 'SolarCare Pro'} • Owner: {data?.business?.owner_name || 'Basavaraj Biradar'}
             </span>
             <h2 className="text-2xl sm:text-3xl font-extrabold mt-2">
               {(k.panels_cleaned_month || 0).toLocaleString()} Modules Cleaned This Month
             </h2>
             <p className="text-sm text-emerald-50 mt-1">
-              {k.total_plants || 0} commercial solar plants • {(k.total_panels || 0).toLocaleString()} registered modules •{' '}
-              {k.active_teams || 0} active crews
+              {k.total_plants || 0} solar plants • {(k.total_panels || 0).toLocaleString()} registered panels •{' '}
+              {k.active_jobs || 0} active jobs • {k.scheduled_jobs || 0} scheduled • {k.active_workers || 0} active workers
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -247,8 +247,16 @@ export function DashboardPage({ refreshSignal, lowBandwidth, onNavigate }: Dashb
             </button>
           </div>
           {(data?.upcoming_schedules || []).length === 0 ? (
-            <div className="text-center py-8 text-slate-500 text-sm">
-              No upcoming jobs scheduled. Create your first cleaning job in the Jobs tab.
+            <div className="text-center py-8 space-y-3">
+              <p className="text-slate-600 font-semibold text-sm">
+                No cleaning jobs scheduled. Create your first cleaning job.
+              </p>
+              <button
+                onClick={() => onNavigate('jobs')}
+                className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold"
+              >
+                + Schedule First Cleaning Job
+              </button>
             </div>
           ) : (
             <div className="space-y-3">

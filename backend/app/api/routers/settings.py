@@ -3,12 +3,10 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, require_permission
 from app.core.audit import log_audit
-from app.core.config import settings as app_config
 from app.core.database import get_db
 from app.models.auth import BusinessSetting, User
 from app.models.media import AuditLog, Notification
 from app.schemas.schemas import BusinessSettingsUpdate
-from app.services.seed import seed_development_demo_data
 
 router = APIRouter(prefix="/api/v1/settings", tags=["Settings & System"])
 
@@ -17,12 +15,15 @@ def _serialize_settings(s: BusinessSetting) -> dict:
     return {
         "id": s.id,
         "company_name": s.company_name,
+        "owner_name": s.owner_name,
         "company_gstin": s.company_gstin,
         "company_address": s.company_address,
         "company_phone": s.company_phone,
         "company_email": s.company_email,
         "currency_symbol": s.currency_symbol,
         "currency_code": s.currency_code,
+        "timezone": s.timezone,
+        "date_format": s.date_format,
         "default_cleaning_rate_per_panel": float(s.default_cleaning_rate_per_panel),
         "default_working_hours_per_day": float(s.default_working_hours_per_day),
         "default_working_days_per_month": s.default_working_days_per_month,
@@ -109,13 +110,3 @@ def list_audit_logs(limit: int = 50, db: Session = Depends(get_db), _user: User 
         }
         for l in logs
     ]
-
-
-@router.post("/seed-dev-data")
-def trigger_dev_seed(db: Session = Depends(get_db), current_user: User = Depends(require_permission("settings:write"))):
-    if app_config.APP_ENV == "production":
-        raise HTTPException(status_code=403, detail="Development seeding is disabled in production")
-    res = seed_development_demo_data(db)
-    log_audit(db, user_id=current_user.id, action="seed_dev_data", entity_type="system", details=res)
-    db.commit()
-    return res

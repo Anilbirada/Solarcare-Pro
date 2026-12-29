@@ -22,10 +22,23 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (System.getenv("SOLARCARE_KEYSTORE_PATH") != null) {
+                storeFile file(System.getenv("SOLARCARE_KEYSTORE_PATH"))
+                storePassword System.getenv("SOLARCARE_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("SOLARCARE_KEY_ALIAS")
+                keyPassword System.getenv("SOLARCARE_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
-            minifyEnabled true
+            minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (System.getenv("SOLARCARE_KEYSTORE_PATH") != null) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 }

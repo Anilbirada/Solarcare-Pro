@@ -8,11 +8,11 @@ from app.api.deps import require_permission
 from app.core.database import get_db
 from app.core.rbac import has_permission
 from app.models.assets import Tractor
-from app.models.auth import User
+from app.models.auth import BusinessSetting, User
 from app.models.customers import Contract, Customer, SolarPlant
 from app.models.finance import Expense, Invoice, Payment
 from app.models.operations import CleaningJob, DailyProduction
-from app.models.workforce import Team
+from app.models.workforce import Employee, Team
 
 router = APIRouter(prefix="/api/v1/dashboard", tags=["Dashboard"])
 
@@ -32,8 +32,12 @@ def get_dashboard_summary(
     total_panels = db.query(func.coalesce(func.sum(SolarPlant.total_modules), 0)).filter(SolarPlant.is_active.is_(True)).scalar() or 0
     active_contracts = db.query(func.count(Contract.id)).filter(Contract.status == "active").scalar() or 0
     total_jobs = db.query(func.count(CleaningJob.id)).scalar() or 0
+    active_jobs = db.query(func.count(CleaningJob.id)).filter(CleaningJob.status.in_(["work_started", "in_progress", "quality_check"])).scalar() or 0
+    scheduled_jobs = db.query(func.count(CleaningJob.id)).filter(CleaningJob.status.in_(["scheduled", "assigned"])).scalar() or 0
+    active_workers = db.query(func.count(Employee.id)).filter(Employee.is_active.is_(True)).scalar() or 0
     active_teams = db.query(func.count(Team.id)).filter(Team.is_active.is_(True)).scalar() or 0
     available_tractors = db.query(func.count(Tractor.id)).filter(Tractor.is_active.is_(True), Tractor.status == "available").scalar() or 0
+    cfg = db.query(BusinessSetting).first()
 
     panels_today = (
         db.query(func.coalesce(func.sum(DailyProduction.accepted_panels), 0))
@@ -213,6 +217,10 @@ def get_dashboard_summary(
     )
 
     return {
+        "business": {
+            "company_name": cfg.company_name if cfg else "SolarCare Pro",
+            "owner_name": cfg.owner_name if cfg else "Basavaraj Biradar",
+        },
         "kpis": {
             "total_customers": total_customers,
             "total_plants": total_plants,
@@ -220,6 +228,9 @@ def get_dashboard_summary(
             "active_contracts": active_contracts,
             "expiring_contracts": expiring_contracts,
             "total_jobs": total_jobs,
+            "active_jobs": active_jobs,
+            "scheduled_jobs": scheduled_jobs,
+            "active_workers": active_workers,
             "panels_cleaned_today": int(panels_today),
             "panels_cleaned_week": int(panels_week),
             "panels_cleaned_month": int(panels_month),

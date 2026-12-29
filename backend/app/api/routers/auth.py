@@ -2,10 +2,11 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session, joinedload
 
-from app.api.deps import get_current_user
+from app.api.deps import get_current_user, require_permission
 from app.core.audit import log_audit
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.rbac import ROLE_OWNER
 from app.core.security import (
     create_access_token,
     create_refresh_token,
@@ -13,9 +14,10 @@ from app.core.security import (
     hash_token,
     verify_password,
 )
-from app.models.auth import RefreshToken, Role, User
+from app.models.auth import BusinessSetting, RefreshToken, Role, User
 from app.schemas.schemas import (
     LoginRequest,
+    OwnerSetupRequest,
     PasswordResetRequest,
     RefreshRequest,
     RegisterRequest,
@@ -57,8 +59,85 @@ def _issue_tokens(db: Session, user: User) -> TokenResponse:
     )
 
 
+@router.get("/setup-status")
+def get_setup_status(db: Session = Depends(get_db)):
+    """Checks whether the first-time Business Owner (Super Admin) account has been created."""
+    owner_role = db.query(Role).filter(Role.name == ROLE_OWNER).first()
+    owner_exists = False
+    if owner_role:
+        owner_exists = db.query(User).filter(User.role_id == owner_role.id, User.is_active.is_(True)).count() > 0
+    cfg = db.query(BusinessSetting).first()
+    return {
+        "needs_owner_setup": not owner_exists,
+        "company_name": cfg.company_name if cfg else "SolarCare Pro",
+        "owner_name": cfg.owner_name if cfg else "Basavaraj Biradar",
+    }
+
+
+@router.post("/owner-setup", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+def complete_owner_setup(payload: OwnerSetupRequest, request: Request, db: Session = Depends(get_db)):
+    """One-time secure onboarding for the official business owner (Basavaraj Biradar)."""
+    owner_role = db.query(Role).filter(Role.name == ROLE_OWNER).first()
+    if not owner_role:
+        raise HTTPException(status_code=500, detail="System roles not initialized")
+
+    if db.query(User).filter(User.role_id == owner_role.id, User.is_active.is_(True)).count() > 0:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Business owner account is already configured. Please sign in.",
+        )
+
+    if payload.password != payload.confirm_password:
+        raise HTTPException(status_code=400, detail="Passwords do not match")
+
+    if db.query(User).filter(User.email == payload.email.lower()).first():
+        raise HTTPException(status_code=400, detail="Email is already registered")
+
+    owner = User(
+        full_name=payload.full_name.strip(),
+        email=payload.email.lower(),
+        phone=payload.phone.strip(),
+        password_hash=hash_password(payload.password),
+        role_id=owner_role.id,
+        is_active=True,
+    )
+    db.add(owner)
+    db.flush()
+
+    cfg = db.query(BusinessSetting).first()
+    if not cfg:
+        cfg = BusinessSetting()
+        db.add(cfg)
+    cfg.owner_name = owner.full_name
+    cfg.company_email = owner.email
+    cfg.company_phone = owner.phone
+    if payload.company_address:
+        cfg.company_address = payload.company_address.strip()
+    if payload.company_gstin:
+        cfg.company_gstin = payload.company_gstin.strip().upper()
+
+    log_audit(
+        db,
+        user_id=owner.id,
+        action="owner_initial_setup",
+        entity_type="user",
+        entity_id=owner.id,
+        details={"owner_name": owner.full_name, "email": owner.email},
+        ip_address=request.client.host if request.client else None,
+    )
+    db.commit()
+    owner = db.query(User).options(joinedload(User.role), joinedload(User.employee)).filter(User.id == owner.id).first()
+    return _issue_tokens(db, owner)
+
+
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
-def register(payload: RegisterRequest, request: Request, db: Session = Depends(get_db)):
+def register(
+    payload: RegisterRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_permission("settings:write")),
+):
+    """Creates a staff user account. Restricted to Owner / Administrator."""
     existing = db.query(User).filter(User.email == payload.email.lower()).first()
     if existing:
         raise HTTPException(status_code=400, detail="Email is already registered")
@@ -79,15 +158,14 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
     db.flush()
     log_audit(
         db,
-        user_id=user.id,
-        action="user_registered",
+        user_id=current_user.id,
+        action="staff_user_registered",
         entity_type="user",
         entity_id=user.id,
         details={"email": user.email, "role": role.name},
         ip_address=request.client.host if request.client else None,
     )
     db.commit()
-    db.refresh(user)
     user = db.query(User).options(joinedload(User.role), joinedload(User.employee)).filter(User.id == user.id).first()
     return _issue_tokens(db, user)
 

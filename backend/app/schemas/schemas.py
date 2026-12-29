@@ -8,6 +8,16 @@ class ORMModel(BaseModel):
 
 
 # ---------- Auth & Settings ----------
+class OwnerSetupRequest(BaseModel):
+    full_name: str = Field(default="Basavaraj Biradar", min_length=2, max_length=120)
+    email: EmailStr
+    phone: str = Field(min_length=7, max_length=30)
+    password: str = Field(min_length=8, max_length=128)
+    confirm_password: str = Field(min_length=8, max_length=128)
+    company_address: str | None = None
+    company_gstin: str | None = None
+
+
 class RegisterRequest(BaseModel):
     full_name: str = Field(min_length=2, max_length=120)
     email: EmailStr
@@ -51,12 +61,15 @@ class TokenResponse(BaseModel):
 
 class BusinessSettingsUpdate(BaseModel):
     company_name: str | None = None
+    owner_name: str | None = None
     company_gstin: str | None = None
     company_address: str | None = None
     company_phone: str | None = None
     company_email: str | None = None
     currency_symbol: str | None = None
     currency_code: str | None = None
+    timezone: str | None = None
+    date_format: str | None = None
     default_cleaning_rate_per_panel: float | None = Field(default=None, gt=0)
     default_working_hours_per_day: float | None = Field(default=None, gt=0, le=24)
     default_working_days_per_month: int | None = Field(default=None, ge=1, le=31)

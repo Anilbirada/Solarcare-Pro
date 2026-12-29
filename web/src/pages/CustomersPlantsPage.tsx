@@ -198,8 +198,13 @@ export function CustomersPlantsPage() {
             </div>
 
             {customers.length === 0 ? (
-              <div className="bg-white rounded-2xl p-8 text-center text-slate-500 border border-slate-200">
-                No customers registered yet. Add your first commercial solar customer.
+              <div className="bg-white rounded-2xl p-8 text-center border border-slate-200 space-y-2">
+                <p className="text-slate-700 font-bold text-base">
+                  No customers registered yet. Add your first customer to get started.
+                </p>
+                <p className="text-xs text-slate-500">
+                  Use the Add Customer form to register your first commercial solar farm client.
+                </p>
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
