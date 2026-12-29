@@ -4,7 +4,14 @@
 ![FastAPI](https://img.shields.io/badge/Backend-FastAPI%20%2B%20SQLAlchemy%202.0-059669?style=flat-square)
 ![PostgreSQL](https://img.shields.io/badge/Database-Supabase%20PostgreSQL%2017-0284C7?style=flat-square)
 ![React PWA](https://img.shields.io/badge/Web%20%26%20PWA-React%2018%20%2B%20TypeScript%20%2B%20Tailwind-0D9488?style=flat-square)
-![Android APK](https://img.shields.io/badge/Mobile-Android%20APK%20%2B%20Flutter%20Codebase-F59E0B?style=flat-square)
+![Android APK](https://img.shields.io/badge/Mobile-Signed%20Android%20Release%20APK-F59E0B?style=flat-square)
+
+> **Official Business Owner:** Basavaraj Biradar • **Live Web App:** https://solarcare-pro.onrender.com
+>
+> ### Download Signed Android Release APK (v1.0.0)
+> - **Direct GitHub Download:** [SolarCarePro-release.apk (6.30 MB)](https://github.com/Anilbirada/Solarcare-Pro/raw/main/releases/SolarCarePro-release.apk)
+> - **Direct Production Server Download:** [SolarCarePro-release.apk](https://solarcare-pro.onrender.com/downloads/SolarCarePro-release.apk)
+> - Pre-configured to connect directly to `https://solarcare-pro.onrender.com` — install on Android 8.0+ and sign in immediately.
 
 **SolarCare Pro** is a full-stack, mobile-first enterprise operations and financial management platform purpose-built for **commercial ground-mounted solar panel cleaning businesses**.
 
