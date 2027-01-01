@@ -1,9 +1,37 @@
 from app.models.auth import BusinessSetting, Permission, RefreshToken, Role, RolePermission, User
-from app.models.workforce import Attendance, Employee, LeaveRecord, Team, TeamMember
+from app.models.workforce import (
+    Attendance,
+    AttendanceAuditLog,
+    Employee,
+    EmployeeEmploymentHistory,
+    LeaveRecord,
+    Shift,
+    ShiftAssignment,
+    Team,
+    TeamMember,
+)
 from app.models.customers import Contract, ContractPricing, Customer, SolarModule, SolarPlant, SolarPlantSection
-from app.models.operations import CleaningJob, CleaningSchedule, DailyProduction, JobAssignment, QualityInspection
+from app.models.operations import (
+    CleaningCycle,
+    CleaningJob,
+    CleaningSchedule,
+    DailyProduction,
+    JobAssignment,
+    ProductionEmployeeAssignment,
+    QualityInspection,
+    SolarTable,
+    WaterTankRecord,
+)
 from app.models.assets import Equipment, FuelRecord, MaintenanceRecord, Tractor
 from app.models.finance import Expense, Invoice, InvoiceItem, Payment
+from app.models.payroll import (
+    PayrollItem,
+    PayrollPeriod,
+    PayrollRecord,
+    Payslip,
+    SalaryAdvance,
+    SalaryPayment,
+)
 from app.models.media import AuditLog, Document, MediaLibrary, Notification, Photograph
 
 __all__ = [
@@ -13,10 +41,14 @@ __all__ = [
     "User",
     "RefreshToken",
     "BusinessSetting",
+    "Shift",
     "Employee",
+    "EmployeeEmploymentHistory",
+    "ShiftAssignment",
     "Team",
     "TeamMember",
     "Attendance",
+    "AttendanceAuditLog",
     "LeaveRecord",
     "Customer",
     "SolarPlant",
@@ -24,10 +56,14 @@ __all__ = [
     "SolarModule",
     "Contract",
     "ContractPricing",
+    "SolarTable",
+    "CleaningCycle",
     "CleaningSchedule",
     "CleaningJob",
     "JobAssignment",
     "DailyProduction",
+    "ProductionEmployeeAssignment",
+    "WaterTankRecord",
     "QualityInspection",
     "Tractor",
     "Equipment",
@@ -37,6 +73,12 @@ __all__ = [
     "InvoiceItem",
     "Payment",
     "Expense",
+    "SalaryAdvance",
+    "PayrollPeriod",
+    "PayrollRecord",
+    "PayrollItem",
+    "SalaryPayment",
+    "Payslip",
     "Document",
     "Photograph",
     "Notification",

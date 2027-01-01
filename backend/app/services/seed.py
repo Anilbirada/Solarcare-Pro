@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from app.core.rbac import (
     ROLE_ACCOUNTANT,
     ROLE_ADMIN,
+    ROLE_MANAGER,
     ROLE_OWNER,
     ROLE_PERMISSIONS,
     ROLE_SUPERVISOR,
@@ -11,23 +12,23 @@ from app.core.rbac import (
 )
 from app.models.auth import BusinessSetting, Permission, Role, RolePermission
 from app.models.media import MediaLibrary
+from app.models.workforce import Shift
 
 ROLE_META = {
     ROLE_OWNER: ("Owner / Super Admin", "Complete business, operational, and financial access."),
-    ROLE_ADMIN: ("Administrator", "Manage customers, plants, contracts, jobs, and workforce."),
-    ROLE_SUPERVISOR: ("Supervisor", "Manage teams, schedules, inspections, and daily production."),
-    ROLE_TEAM_LEADER: ("Team Leader", "Manage assigned jobs, production logs, and field photos."),
-    ROLE_WORKER: ("Field Worker", "View assigned responsibilities, jobs, and self attendance."),
-    ROLE_ACCOUNTANT: ("Accountant", "Manage invoices, payments, expenses, and financial reports."),
+    ROLE_ADMIN: ("Administrator", "Manage customers, plants, contracts, shifts, attendance, payroll, and workforce."),
+    ROLE_MANAGER: ("Manager", "Read-only operational dashboard for table progress, shifts, attendance, QCI, and water usage."),
+    ROLE_SUPERVISOR: ("Supervisor", "Manage teams, schedules, inspections, water usage, and daily production."),
+    ROLE_TEAM_LEADER: ("Team Leader", "Manage assigned jobs, production logs, water usage, and field photos."),
+    ROLE_WORKER: ("Field Worker", "Read-only personal dashboard for assigned shifts, attendance, work history, and payslips."),
+    ROLE_ACCOUNTANT: ("Accountant", "Manage invoices, payments, expenses, payroll, advances, and financial reports."),
 }
 
 
 def bootstrap_system_data(db: Session) -> None:
-    """Idempotently creates required system roles, permissions, and clean production business config.
+    """Idempotently creates required system roles, permissions, default shifts, and business config.
 
     Never creates dummy users, fake customers, fake employees, or demo financial records.
-    The real business owner (Basavaraj Biradar) creates the initial Super Admin account via
-    the secure first-time owner onboarding flow (/api/v1/auth/owner-setup).
     """
     roles_by_name: dict[str, Role] = {}
     for role_name, (display_name, desc) in ROLE_META.items():
@@ -83,7 +84,35 @@ def bootstrap_system_data(db: Session) -> None:
             )
         )
 
-    # Company-owned commercial solar media visuals for UI banners
+    # Seed configurable operational shifts if none exist (Morning 05:00-10:00, Evening 17:00-22:00)
+    if db.query(Shift).count() == 0:
+        db.add_all(
+            [
+                Shift(
+                    shift_code="SHIFT-M",
+                    name="Morning Shift",
+                    start_time="05:00",
+                    end_time="10:00",
+                    duration_hours=5.0,
+                    break_minutes=0,
+                    is_active=True,
+                    sort_order=1,
+                    notes="Initial morning cleaning shift (editable by Owner/Admin).",
+                ),
+                Shift(
+                    shift_code="SHIFT-E",
+                    name="Evening Shift",
+                    start_time="17:00",
+                    end_time="22:00",
+                    duration_hours=5.0,
+                    break_minutes=0,
+                    is_active=True,
+                    sort_order=2,
+                    notes="Initial evening cleaning shift (editable by Owner/Admin).",
+                ),
+            ]
+        )
+
     if db.query(MediaLibrary).count() == 0:
         default_media = [
             MediaLibrary(

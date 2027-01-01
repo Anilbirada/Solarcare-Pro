@@ -173,6 +173,7 @@ export function ProfileMediaPage({
             <input required type="password" value={newUserPass} onChange={(e) => setNewUserPass(e.target.value)} placeholder="Initial Password *" className="px-3 py-2 rounded-xl border border-slate-300 text-sm" />
             <select value={newUserRole} onChange={(e) => setNewUserRole(e.target.value)} className="px-3 py-2 rounded-xl border border-slate-300 text-sm">
               <option value="admin">Administrator</option>
+              <option value="manager">Manager (Operations View)</option>
               <option value="supervisor">Supervisor</option>
               <option value="team_leader">Team Leader</option>
               <option value="worker">Field Worker</option>

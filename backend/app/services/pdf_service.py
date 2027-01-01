@@ -118,6 +118,80 @@ def generate_invoice_pdf(invoice_data: dict, company_settings: dict) -> bytes:
     return buffer.getvalue()
 
 
+def generate_payslip_pdf(data: dict) -> bytes:
+    """Generates an individual employee PDF payslip with SolarCare Pro & Basavaraj Biradar header."""
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm, bottomMargin=16 * mm)
+    styles = getSampleStyleSheet()
+    story = [
+        Paragraph(f"<b>{data.get('company_name', 'SolarCare Pro')}</b>", styles["Title"]),
+        Paragraph(f"Proprietor / Owner: <b>{data.get('owner_name', 'Basavaraj Biradar')}</b> | PAYSLIP", styles["Normal"]),
+        Spacer(1, 10),
+    ]
+
+    meta = Table(
+        [
+            ["Payslip #", data["payslip_number"], "Salary Month", data["period_label"]],
+            ["Employee", data["employee_name"], "Employee ID", data["employee_code"]],
+            ["Attended Shifts", str(data["attended_shifts"]), "Morning / Evening", f"{data['morning_shifts']} / {data['evening_shifts']}"],
+            ["Working Hours", f"{data['working_hours']:.2f} hrs", "Salary Type", data["salary_type"].replace("_", " ").title()],
+        ],
+        colWidths=[34 * mm, 53 * mm, 36 * mm, 51 * mm],
+    )
+    meta.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#ECFDF5")),
+                ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
+                ("FONTNAME", (2, 0), (2, -1), "Helvetica-Bold"),
+                ("BOX", (0, 0), (-1, -1), 0.75, colors.HexColor("#CBD5E1")),
+                ("INNERGRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#E2E8F0")),
+                ("PADDING", (0, 0), (-1, -1), 6),
+            ]
+        )
+    )
+    story.append(meta)
+    story.append(Spacer(1, 12))
+
+    fin = Table(
+        [
+            ["Earnings / Deductions", "Amount (INR)"],
+            ["Basic Earnings", f"Rs. {data['basic_earnings']:,.2f}"],
+            ["Allowances", f"Rs. {data['allowances']:,.2f}"],
+            ["Overtime Earnings", f"Rs. {data['overtime_earnings']:,.2f}"],
+            ["Gross Salary", f"Rs. {data['gross_salary']:,.2f}"],
+            ["Advance Deduction", f"- Rs. {data['advance_deduction']:,.2f}"],
+            ["Other Deductions", f"- Rs. {data['other_deductions']:,.2f}"],
+            ["NET PAYABLE", f"Rs. {data['net_payable']:,.2f}"],
+            ["Amount Paid", f"Rs. {data['amount_paid']:,.2f}"],
+            ["Outstanding Salary", f"Rs. {data['balance_due']:,.2f}"],
+            ["Payment Status", data["payment_status"].upper()],
+        ],
+        colWidths=[116 * mm, 58 * mm],
+    )
+    fin.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#059669")),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("ALIGN", (1, 1), (1, -1), "RIGHT"),
+                ("FONTNAME", (0, 7), (-1, 7), "Helvetica-Bold"),
+                ("BACKGROUND", (0, 7), (-1, 7), colors.HexColor("#ECFDF5")),
+                ("BOX", (0, 0), (-1, -1), 0.75, colors.HexColor("#CBD5E1")),
+                ("INNERGRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#E2E8F0")),
+                ("PADDING", (0, 0), (-1, -1), 6),
+            ]
+        )
+    )
+    story.append(fin)
+    story.append(Spacer(1, 14))
+    story.append(Paragraph("This is a system-generated payslip issued by SolarCare Pro.", styles["Italic"]))
+
+    doc.build(story)
+    return buffer.getvalue()
+
+
 def generate_report_pdf(title: str, summary_rows: list[tuple[str, str]], table_headers: list[str], table_rows: list[list[str]]) -> bytes:
     buffer = BytesIO()
     doc = SimpleDocTemplate(buffer, pagesize=A4, leftMargin=16 * mm, rightMargin=16 * mm, topMargin=16 * mm, bottomMargin=16 * mm)
@@ -162,6 +236,80 @@ def generate_report_pdf(title: str, summary_rows: list[tuple[str, str]], table_h
             )
         )
         story.append(dt)
+
+    doc.build(story)
+    return buffer.getvalue()
+
+
+def generate_payslip_pdf(data: dict) -> bytes:
+    """Generates an individual employee PDF payslip with SolarCare Pro & Basavaraj Biradar header."""
+    buffer = BytesIO()
+    doc = SimpleDocTemplate(buffer, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm, topMargin=16 * mm, bottomMargin=16 * mm)
+    styles = getSampleStyleSheet()
+    story = [
+        Paragraph(f"<b>{data.get('company_name', 'SolarCare Pro')}</b>", styles["Title"]),
+        Paragraph(f"Proprietor / Owner: <b>{data.get('owner_name', 'Basavaraj Biradar')}</b> | PAYSLIP", styles["Normal"]),
+        Spacer(1, 10),
+    ]
+
+    meta = Table(
+        [
+            ["Payslip #", data["payslip_number"], "Salary Month", data["period_label"]],
+            ["Employee", data["employee_name"], "Employee ID", data["employee_code"]],
+            ["Attended Shifts", str(data["attended_shifts"]), "Morning / Evening", f"{data['morning_shifts']} / {data['evening_shifts']}"],
+            ["Working Hours", f"{data['working_hours']:.2f} hrs", "Salary Type", data["salary_type"].replace("_", " ").title()],
+        ],
+        colWidths=[34 * mm, 53 * mm, 36 * mm, 51 * mm],
+    )
+    meta.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#ECFDF5")),
+                ("FONTNAME", (0, 0), (0, -1), "Helvetica-Bold"),
+                ("FONTNAME", (2, 0), (2, -1), "Helvetica-Bold"),
+                ("BOX", (0, 0), (-1, -1), 0.75, colors.HexColor("#CBD5E1")),
+                ("INNERGRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#E2E8F0")),
+                ("PADDING", (0, 0), (-1, -1), 6),
+            ]
+        )
+    )
+    story.append(meta)
+    story.append(Spacer(1, 12))
+
+    fin = Table(
+        [
+            ["Earnings / Deductions", "Amount (INR)"],
+            ["Basic Earnings", f"Rs. {data['basic_earnings']:,.2f}"],
+            ["Allowances", f"Rs. {data['allowances']:,.2f}"],
+            ["Overtime Earnings", f"Rs. {data['overtime_earnings']:,.2f}"],
+            ["Gross Salary", f"Rs. {data['gross_salary']:,.2f}"],
+            ["Advance Deduction", f"- Rs. {data['advance_deduction']:,.2f}"],
+            ["Other Deductions", f"- Rs. {data['other_deductions']:,.2f}"],
+            ["NET PAYABLE", f"Rs. {data['net_payable']:,.2f}"],
+            ["Amount Paid", f"Rs. {data['amount_paid']:,.2f}"],
+            ["Outstanding Salary", f"Rs. {data['balance_due']:,.2f}"],
+            ["Payment Status", data["payment_status"].upper()],
+        ],
+        colWidths=[116 * mm, 58 * mm],
+    )
+    fin.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#059669")),
+                ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
+                ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+                ("ALIGN", (1, 1), (1, -1), "RIGHT"),
+                ("FONTNAME", (0, 7), (-1, 7), "Helvetica-Bold"),
+                ("BACKGROUND", (0, 7), (-1, 7), colors.HexColor("#ECFDF5")),
+                ("BOX", (0, 0), (-1, -1), 0.75, colors.HexColor("#CBD5E1")),
+                ("INNERGRID", (0, 0), (-1, -1), 0.25, colors.HexColor("#E2E8F0")),
+                ("PADDING", (0, 0), (-1, -1), 6),
+            ]
+        )
+    )
+    story.append(fin)
+    story.append(Spacer(1, 14))
+    story.append(Paragraph("This is a system-generated payslip issued by SolarCare Pro.", styles["Italic"]))
 
     doc.build(story)
     return buffer.getvalue()

@@ -20,6 +20,9 @@ interface AuthContextValue {
   canFinancial: boolean
   canManage: boolean
   canInspect: boolean
+  isManager: boolean
+  isEmployee: boolean
+  canEditAttendance: boolean
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -81,9 +84,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const canFinancial = ['owner', 'admin', 'accountant'].includes(role)
   const canManage = ['owner', 'admin'].includes(role)
   const canInspect = ['owner', 'admin', 'supervisor'].includes(role)
+  const isManager = role === 'manager'
+  const isEmployee = ['worker', 'team_leader'].includes(role)
+  const canEditAttendance = ['owner', 'admin'].includes(role)
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, completeOwnerSetup, logout, canFinancial, canManage, canInspect }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        login,
+        completeOwnerSetup,
+        logout,
+        canFinancial,
+        canManage,
+        canInspect,
+        isManager,
+        isEmployee,
+        canEditAttendance,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   )

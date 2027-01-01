@@ -279,6 +279,10 @@ class JobAssignUpdate(BaseModel):
 # ---------- Daily Production & Quality Control ----------
 class ProductionCreate(BaseModel):
     job_id: int
+    shift_id: int | None = None
+    table_id: int | None = None
+    cleaning_cycle_id: int | None = None
+    employee_ids: list[int] = Field(default_factory=list)
     production_date: date
     start_time: str | None = None
     end_time: str | None = None
@@ -288,6 +292,7 @@ class ProductionCreate(BaseModel):
     accepted_panels: int = Field(default=0, ge=0)
     rejected_panels: int = Field(default=0, ge=0)
     reclean_panels: int = Field(default=0, ge=0)
+    water_tanks_used: float = Field(default=0, ge=0)
     water_consumption_liters: float = Field(default=0, ge=0)
     downtime_minutes: int = Field(default=0, ge=0)
     delay_reason: str | None = None
@@ -297,6 +302,9 @@ class ProductionCreate(BaseModel):
 
 class QualityInspectionCreate(BaseModel):
     job_id: int
+    table_id: int | None = None
+    cleaning_cycle_id: int | None = None
+    shift_id: int | None = None
     inspector_name: str = Field(min_length=2, max_length=120)
     inspection_date: date
     all_panels_cleaned: bool
@@ -308,7 +316,9 @@ class QualityInspectionCreate(BaseModel):
     supervisor_approved: bool = False
     accepted_panels: int = Field(ge=0)
     rejected_panels: int = Field(default=0, ge=0)
+    reclean_panels: int = Field(default=0, ge=0)
     reclean_required: bool = False
+    qci_status: str = "approved"
     remarks: str | None = None
     idempotency_key: str | None = None
 

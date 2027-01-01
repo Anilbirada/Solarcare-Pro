@@ -2,19 +2,32 @@ import React, { useEffect, useState } from 'react'
 import {
   BarChart3,
   Briefcase,
-  Building2,
+  CalendarCheck,
   CloudOff,
   Home,
+  LayoutGrid,
   RefreshCw,
   Sun,
   UserCircle,
+  Users,
+  Wallet,
   Wifi,
   Zap,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { getOfflineQueue, syncOfflineQueue } from '../lib/offlineQueue'
 
-export type NavTab = 'home' | 'customers' | 'jobs' | 'reports' | 'profile'
+export type NavTab =
+  | 'home'
+  | 'team'
+  | 'jobs'
+  | 'reports'
+  | 'profile'
+  | 'tables'
+  | 'production'
+  | 'attendance'
+  | 'mywork'
+  | 'salary'
 
 interface LayoutProps {
   activeTab: NavTab
@@ -25,7 +38,7 @@ interface LayoutProps {
 }
 
 export function Layout({ activeTab, onTabChange, liveConnected, reducedMotion, children }: LayoutProps) {
-  const { user } = useAuth()
+  const { user, isManager, isEmployee } = useAuth()
   const [online, setOnline] = useState(navigator.onLine)
   const [pendingCount, setPendingCount] = useState(() => getOfflineQueue().length)
   const [syncing, setSyncing] = useState(false)
@@ -59,17 +72,35 @@ export function Layout({ activeTab, onTabChange, liveConnected, reducedMotion, c
     }
   }
 
-  const navItems: Array<{ id: NavTab; label: string; icon: React.ReactNode }> = [
-    { id: 'home', label: 'Home', icon: <Home className="w-5 h-5" /> },
-    { id: 'customers', label: 'Customers', icon: <Building2 className="w-5 h-5" /> },
-    { id: 'jobs', label: 'Jobs', icon: <Briefcase className="w-5 h-5" /> },
-    { id: 'reports', label: 'Reports', icon: <BarChart3 className="w-5 h-5" /> },
-    { id: 'profile', label: 'Profile', icon: <UserCircle className="w-5 h-5" /> },
-  ]
+  let navItems: Array<{ id: NavTab; label: string; icon: React.ReactNode }>
+  if (isManager) {
+    navItems = [
+      { id: 'home', label: 'Home', icon: <Home className="w-5 h-5" /> },
+      { id: 'tables', label: 'Tables', icon: <LayoutGrid className="w-5 h-5" /> },
+      { id: 'team', label: 'Team', icon: <Users className="w-5 h-5" /> },
+      { id: 'production', label: 'Production', icon: <Briefcase className="w-5 h-5" /> },
+      { id: 'profile', label: 'Profile', icon: <UserCircle className="w-5 h-5" /> },
+    ]
+  } else if (isEmployee) {
+    navItems = [
+      { id: 'home', label: 'Home', icon: <Home className="w-5 h-5" /> },
+      { id: 'attendance', label: 'Attendance', icon: <CalendarCheck className="w-5 h-5" /> },
+      { id: 'mywork', label: 'My Work', icon: <Briefcase className="w-5 h-5" /> },
+      { id: 'salary', label: 'Salary', icon: <Wallet className="w-5 h-5" /> },
+      { id: 'profile', label: 'Profile', icon: <UserCircle className="w-5 h-5" /> },
+    ]
+  } else {
+    navItems = [
+      { id: 'home', label: 'Home', icon: <Home className="w-5 h-5" /> },
+      { id: 'team', label: 'Team', icon: <Users className="w-5 h-5" /> },
+      { id: 'jobs', label: 'Jobs', icon: <Briefcase className="w-5 h-5" /> },
+      { id: 'reports', label: 'Reports', icon: <BarChart3 className="w-5 h-5" /> },
+      { id: 'profile', label: 'Profile', icon: <UserCircle className="w-5 h-5" /> },
+    ]
+  }
 
   return (
     <div className={`min-h-screen solar-bg-mesh relative overflow-x-hidden ${reducedMotion ? 'reduced-motion' : ''}`}>
-      {/* Subtle floating solar orbs */}
       {!reducedMotion && (
         <div className="pointer-events-none fixed inset-0 overflow-hidden -z-10">
           <div className="absolute -top-20 -right-20 w-72 h-72 rounded-full bg-emerald-400/15 blur-3xl animate-solar-float" />
@@ -77,7 +108,6 @@ export function Layout({ activeTab, onTabChange, liveConnected, reducedMotion, c
         </div>
       )}
 
-      {/* Top Header */}
       <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -94,7 +124,6 @@ export function Layout({ activeTab, onTabChange, liveConnected, reducedMotion, c
             </div>
           </div>
 
-          {/* Desktop Navigation */}
           <nav className="hidden md:flex items-center gap-1 bg-slate-100/90 p-1 rounded-xl">
             {navItems.map((item) => (
               <button
@@ -112,7 +141,6 @@ export function Layout({ activeTab, onTabChange, liveConnected, reducedMotion, c
             ))}
           </nav>
 
-          {/* Status & Offline Sync Badges */}
           <div className="flex items-center gap-2">
             {pendingCount > 0 && (
               <button
@@ -156,10 +184,8 @@ export function Layout({ activeTab, onTabChange, liveConnected, reducedMotion, c
         </div>
       </header>
 
-      {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 pt-5 pb-24 md:pb-10 animate-fade-up">{children}</main>
 
-      {/* Mobile Bottom Navigation */}
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-lg border-t border-slate-200 shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
         <div className="grid grid-cols-5 h-16">
           {navItems.map((item) => {

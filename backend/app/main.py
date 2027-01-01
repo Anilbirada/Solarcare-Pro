@@ -14,12 +14,14 @@ from app.api.routers import (
     finance,
     jobs,
     media,
+    payroll,
     plants,
     production,
     quality,
     reports,
     settings as settings_router,
     sync,
+    tables_water,
     workforce,
 )
 from app.core.config import settings
@@ -80,6 +82,8 @@ app.include_router(plants.router)
 app.include_router(contracts.router)
 app.include_router(jobs.router)
 app.include_router(workforce.router)
+app.include_router(tables_water.router)
+app.include_router(payroll.router)
 app.include_router(production.router)
 app.include_router(quality.router)
 app.include_router(assets.router)
