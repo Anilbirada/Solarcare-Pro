@@ -120,6 +120,23 @@ export function EmployeePortalPage({ view }: { view: 'home' | 'attendance' | 'my
             </div>
           </div>
         ))}
+        {prof.advances?.length > 0 && (
+          <div className="space-y-2">
+            <h3 className="text-base font-extrabold text-slate-900">My Advances (Read-Only)</h3>
+            {prof.advances.map((a: any) => (
+              <div key={a.id} className="bg-white rounded-2xl p-3.5 border border-slate-200 flex justify-between items-center text-xs">
+                <div>
+                  <p className="font-bold text-slate-900">{a.reason}</p>
+                  <p className="text-slate-500">{formatDateIN(a.advance_date)} • {a.payment_method.toUpperCase()} • {a.repayment_status}</p>
+                </div>
+                <div className="text-right">
+                  <p className="font-extrabold text-amber-700">{formatINR(a.amount)}</p>
+                  <p className="text-slate-500">Balance: {formatINR(a.remaining_amount)}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     )
   }
@@ -128,8 +145,8 @@ export function EmployeePortalPage({ view }: { view: 'home' | 'attendance' | 'my
     <div className="space-y-4">
       <div className="bg-gradient-to-r from-emerald-600 to-sky-600 text-white rounded-3xl p-6 shadow-md">
         <p className="text-xs font-bold uppercase opacity-85">{emp.employee_code} • {emp.employment_status}</p>
-        <h2 className="text-2xl font-extrabold mt-1">Welcome, {emp.full_name}</h2>
-        <p className="text-sm opacity-90 capitalize mt-1">Role: {emp.responsibility_role.replace(/_/g, ' ')}</p>
+        <h2 className="text-2xl font-extrabold mt-1">WELCOME, {emp.full_name.toUpperCase()}!</h2>
+        <p className="text-sm opacity-90 capitalize mt-1">Your SolarCare Pro Employee Dashboard • {emp.responsibility_role.replace(/_/g, ' ')}</p>
       </div>
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <Card label="Attended Shifts" value={attSum.total_attended_shifts} />

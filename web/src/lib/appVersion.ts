@@ -1,7 +1,7 @@
 import { apiRequest } from './api'
 
-export const APP_VERSION_NAME = '2.0.0'
-export const APP_VERSION_CODE = 2
+export const APP_VERSION_NAME = '2.1.0'
+export const APP_VERSION_CODE = 3
 export const APP_PATCH_NUMBER = 0
 export const APP_CHANNEL = 'production'
 

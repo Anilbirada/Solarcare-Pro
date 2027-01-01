@@ -27,8 +27,13 @@ class RegisterRequest(BaseModel):
 
 
 class LoginRequest(BaseModel):
-    email: EmailStr
+    mobile_number: str | None = None
+    email: str | None = None
     password: str
+
+
+class ForgotPasswordRequest(BaseModel):
+    mobile_number: str = Field(min_length=7, max_length=30)
 
 
 class RefreshRequest(BaseModel):

@@ -38,6 +38,7 @@ export function TeamWorkforcePage() {
   const [eSalaryType, setESalaryType] = useState('fixed_monthly')
   const [eRate, setERate] = useState('15000')
   const [eAllowance, setEAllowance] = useState('0')
+  const [eLoginPass, setELoginPass] = useState('')
 
   // Shift form
   const [shName, setShName] = useState('')
@@ -129,11 +130,14 @@ export function TeamWorkforcePage() {
           salary_rate: Number(eRate),
           monthly_salary: eSalaryType === 'fixed_monthly' ? Number(eRate) : 0,
           default_allowances: Number(eAllowance),
+          login_password: eLoginPass.trim() ? eLoginPass.trim() : null,
+          login_role: eRole === 'manager' ? 'manager' : eRole === 'supervisor' ? 'supervisor' : 'worker',
         }),
       })
       setEName('')
       setEPhone('')
-      setMsg('Employee registered successfully.')
+      setELoginPass('')
+      setMsg('Employee registered & mobile-number login enabled.')
       loadAll()
     } catch (e: any) {
       setErr(e.message)
@@ -541,6 +545,14 @@ export function TeamWorkforcePage() {
                 <input required type="number" step="0.01" value={eRate} onChange={(e) => setERate(e.target.value)} placeholder="Rate / Salary ₹" className="px-3 py-2 rounded-xl border border-slate-300 text-sm" />
                 <input type="number" step="0.01" value={eAllowance} onChange={(e) => setEAllowance(e.target.value)} placeholder="Allowance ₹" className="px-3 py-2 rounded-xl border border-slate-300 text-sm" />
               </div>
+              <input
+                type="password"
+                minLength={8}
+                value={eLoginPass}
+                onChange={(e) => setELoginPass(e.target.value)}
+                placeholder="Login Password (min 8 chars, optional)"
+                className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm"
+              />
               <button type="submit" className="w-full py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 text-white font-bold text-sm">
                 Save Employee
               </button>

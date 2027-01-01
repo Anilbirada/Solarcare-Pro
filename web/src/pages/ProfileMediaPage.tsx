@@ -140,30 +140,32 @@ export function ProfileMediaPage({
       {msg && <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-bold">{msg}</div>}
       {err && <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-bold">{err}</div>}
 
-      {/* In-App Update Check & Admin Release Management Dashboard */}
-      <UpdatesPanel />
+      {/* Admin-Only Release Management Dashboard (Employees NEVER see manual update buttons) */}
+      {canManage && <UpdatesPanel />}
 
-      {/* Android APK Download & Mobile Connect */}
-      <div className="bg-gradient-to-r from-emerald-600 to-sky-600 rounded-2xl p-5 text-white shadow-md flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="p-3 rounded-2xl bg-white/20">
-            <Smartphone className="w-6 h-6" />
+      {/* Admin-Only APK Distribution Card */}
+      {canManage && (
+        <div className="bg-gradient-to-r from-emerald-600 to-sky-600 rounded-2xl p-5 text-white shadow-md flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="p-3 rounded-2xl bg-white/20">
+              <Smartphone className="w-6 h-6" />
+            </div>
+            <div>
+              <h3 className="text-base font-extrabold">SolarCare Pro Android App (APK)</h3>
+              <p className="text-xs text-emerald-50 mt-0.5">
+                Admin distribution copy — compatible future updates download automatically in the background.
+              </p>
+            </div>
           </div>
-          <div>
-            <h3 className="text-base font-extrabold">SolarCare Pro Android App (APK)</h3>
-            <p className="text-xs text-emerald-50 mt-0.5">
-              Install directly on Android phones for field crews, offline sync, and camera photo capture.
-            </p>
-          </div>
+          <a
+            href={`${getServerBaseUrl()}/downloads/SolarCarePro-release.apk`}
+            download="SolarCarePro-release.apk"
+            className="px-4 py-2.5 rounded-xl bg-white text-emerald-700 font-extrabold text-xs shadow-sm hover:bg-emerald-50"
+          >
+            Download APK
+          </a>
         </div>
-        <a
-          href={`${getServerBaseUrl()}/downloads/SolarCarePro.apk`}
-          download="SolarCarePro.apk"
-          className="px-4 py-2.5 rounded-xl bg-white text-emerald-700 font-extrabold text-xs shadow-sm hover:bg-emerald-50"
-        >
-          Download SolarCarePro.apk
-        </a>
-      </div>
+      )}
 
       {/* Create Staff User Account */}
       {canManage && (

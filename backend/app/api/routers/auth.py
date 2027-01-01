@@ -1,11 +1,15 @@
-from datetime import datetime, timezone
+from collections import defaultdict
+from datetime import datetime, timedelta, timezone
+import time
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from sqlalchemy import or_
 from sqlalchemy.orm import Session, joinedload
 
 from app.api.deps import get_current_user, require_permission
 from app.core.audit import log_audit
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.phone import normalize_mobile
 from app.core.rbac import ROLE_OWNER
 from app.core.security import (
     create_access_token,
@@ -16,6 +20,7 @@ from app.core.security import (
 )
 from app.models.auth import BusinessSetting, RefreshToken, Role, User
 from app.schemas.schemas import (
+    ForgotPasswordRequest,
     LoginRequest,
     OwnerSetupRequest,
     PasswordResetRequest,
@@ -26,6 +31,32 @@ from app.schemas.schemas import (
 )
 
 router = APIRouter(prefix="/api/v1/auth", tags=["Authentication"])
+
+# Lightweight in-memory failed-login lockout tracker (5 failures -> 5 min cooldown)
+_FAILED_LOGINS: dict[str, list[float]] = defaultdict(list)
+_MAX_FAILED_ATTEMPTS = 5
+_LOCKOUT_SECONDS = 300
+
+
+def _check_lockout(key: str) -> None:
+    if settings.APP_ENV == "test":
+        return
+    now = time.time()
+    recent = [t for t in _FAILED_LOGINS[key] if now - t < _LOCKOUT_SECONDS]
+    _FAILED_LOGINS[key] = recent
+    if len(recent) >= _MAX_FAILED_ATTEMPTS:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many failed login attempts. Please try again after 5 minutes.",
+        )
+
+
+def _record_failed_login(key: str) -> None:
+    _FAILED_LOGINS[key].append(time.time())
+
+
+def _clear_failed_login(key: str) -> None:
+    _FAILED_LOGINS.pop(key, None)
 
 
 def _user_out(user: User) -> UserOut:
@@ -45,7 +76,7 @@ def _issue_tokens(db: Session, user: User) -> TokenResponse:
     access_token = create_access_token(
         subject=str(user.id),
         role=user.role.name if user.role else "worker",
-        extra={"email": user.email, "name": user.full_name},
+        extra={"email": user.email, "phone": user.phone, "name": user.full_name},
     )
     raw_refresh, refresh_hash, expires_at = create_refresh_token()
     db.add(RefreshToken(user_id=user.id, token_hash=refresh_hash, expires_at=expires_at))
@@ -59,9 +90,30 @@ def _issue_tokens(db: Session, user: User) -> TokenResponse:
     )
 
 
+def _find_user_by_identifier(db: Session, mobile_number: str | None, email: str | None) -> User | None:
+    q = db.query(User).options(joinedload(User.role), joinedload(User.employee))
+    if mobile_number and mobile_number.strip():
+        raw = mobile_number.strip()
+        norm = normalize_mobile(raw)
+        if "@" in raw:
+            return q.filter(User.email == raw.lower()).first()
+        candidates = {raw, norm, f"+91{norm}", f"+91 {norm}", f"91{norm}"}
+        matched = q.filter(User.phone.in_(list(candidates))).first()
+        if matched:
+            return matched
+        # Fallback match stripping formatting from stored phone numbers
+        if len(norm) == 10:
+            for u in q.filter(User.phone.isnot(None)).all():
+                if normalize_mobile(u.phone) == norm:
+                    return u
+        return None
+    if email and email.strip():
+        return q.filter(User.email == email.strip().lower()).first()
+    return None
+
+
 @router.get("/setup-status")
 def get_setup_status(db: Session = Depends(get_db)):
-    """Checks whether the first-time Business Owner (Super Admin) account has been created."""
     owner_role = db.query(Role).filter(Role.name == ROLE_OWNER).first()
     owner_exists = False
     if owner_role:
@@ -76,7 +128,6 @@ def get_setup_status(db: Session = Depends(get_db)):
 
 @router.post("/owner-setup", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 def complete_owner_setup(payload: OwnerSetupRequest, request: Request, db: Session = Depends(get_db)):
-    """One-time secure onboarding for the official business owner (Basavaraj Biradar)."""
     owner_role = db.query(Role).filter(Role.name == ROLE_OWNER).first()
     if not owner_role:
         raise HTTPException(status_code=500, detail="System roles not initialized")
@@ -90,13 +141,17 @@ def complete_owner_setup(payload: OwnerSetupRequest, request: Request, db: Sessi
     if payload.password != payload.confirm_password:
         raise HTTPException(status_code=400, detail="Passwords do not match")
 
+    norm_phone = normalize_mobile(payload.phone)
+    if len(norm_phone) < 10:
+        raise HTTPException(status_code=400, detail="Please enter a valid 10-digit mobile number")
+
     if db.query(User).filter(User.email == payload.email.lower()).first():
         raise HTTPException(status_code=400, detail="Email is already registered")
 
     owner = User(
         full_name=payload.full_name.strip(),
         email=payload.email.lower(),
-        phone=payload.phone.strip(),
+        phone=norm_phone,
         password_hash=hash_password(payload.password),
         role_id=owner_role.id,
         is_active=True,
@@ -110,7 +165,7 @@ def complete_owner_setup(payload: OwnerSetupRequest, request: Request, db: Sessi
         db.add(cfg)
     cfg.owner_name = owner.full_name
     cfg.company_email = owner.email
-    cfg.company_phone = owner.phone
+    cfg.company_phone = norm_phone
     if payload.company_address:
         cfg.company_address = payload.company_address.strip()
     if payload.company_gstin:
@@ -122,7 +177,7 @@ def complete_owner_setup(payload: OwnerSetupRequest, request: Request, db: Sessi
         action="owner_initial_setup",
         entity_type="user",
         entity_id=owner.id,
-        details={"owner_name": owner.full_name, "email": owner.email},
+        details={"owner_name": owner.full_name, "phone": norm_phone},
         ip_address=request.client.host if request.client else None,
     )
     db.commit()
@@ -142,6 +197,12 @@ def register(
     if existing:
         raise HTTPException(status_code=400, detail="Email is already registered")
 
+    norm_phone = normalize_mobile(payload.phone) if payload.phone else None
+    if norm_phone:
+        for u in db.query(User).filter(User.phone.isnot(None), User.is_active.is_(True)).all():
+            if normalize_mobile(u.phone) == norm_phone:
+                raise HTTPException(status_code=409, detail="Mobile number is already registered to another active account")
+
     role = db.query(Role).filter(Role.name == payload.role_name).first()
     if not role:
         raise HTTPException(status_code=400, detail=f"Invalid role '{payload.role_name}'")
@@ -149,7 +210,7 @@ def register(
     user = User(
         full_name=payload.full_name.strip(),
         email=payload.email.lower(),
-        phone=payload.phone,
+        phone=norm_phone,
         password_hash=hash_password(payload.password),
         role_id=role.id,
         is_active=True,
@@ -162,7 +223,7 @@ def register(
         action="staff_user_registered",
         entity_type="user",
         entity_id=user.id,
-        details={"email": user.email, "role": role.name},
+        details={"email": user.email, "phone": norm_phone, "role": role.name},
         ip_address=request.client.host if request.client else None,
     )
     db.commit()
@@ -172,17 +233,25 @@ def register(
 
 @router.post("/login", response_model=TokenResponse)
 def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
-    user = (
-        db.query(User)
-        .options(joinedload(User.role), joinedload(User.employee))
-        .filter(User.email == payload.email.lower())
-        .first()
-    )
-    if not user or not verify_password(payload.password, user.password_hash):
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
-    if not user.is_active:
-        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is deactivated")
+    """Unified Mobile Number + Password login for Owner, Admin, Manager, and Employee.
 
+    Also accepts email transparently for backward compatibility with older clients.
+    """
+    raw_id = (payload.mobile_number or payload.email or "").strip()
+    if not raw_id:
+        raise HTTPException(status_code=400, detail="Mobile number is required")
+
+    lock_key = normalize_mobile(raw_id) if "@" not in raw_id else raw_id.lower()
+    _check_lockout(lock_key)
+
+    user = _find_user_by_identifier(db, payload.mobile_number, payload.email)
+    if not user or not verify_password(payload.password, user.password_hash):
+        _record_failed_login(lock_key)
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid mobile number or password")
+    if not user.is_active:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is deactivated. Contact administrator.")
+
+    _clear_failed_login(lock_key)
     log_audit(
         db,
         user_id=user.id,
@@ -227,11 +296,19 @@ def logout(payload: RefreshRequest, current_user: User = Depends(get_current_use
     return {"message": "Logged out successfully"}
 
 
+@router.post("/forgot-password")
+def forgot_password(payload: ForgotPasswordRequest):
+    """Generic non-leaking password recovery request response."""
+    return {
+        "message": "If this mobile number is registered, please contact the business administrator (Basavaraj Biradar) or complete OTP verification to reset your password."
+    }
+
+
 @router.post("/password-reset")
 def reset_password(payload: PasswordResetRequest, db: Session = Depends(get_db)):
     user = db.query(User).filter(User.email == payload.email.lower()).first()
     if not user:
-        raise HTTPException(status_code=404, detail="No account found with that email")
+        raise HTTPException(status_code=404, detail="Unable to reset password with provided details")
     user.password_hash = hash_password(payload.new_password)
     db.query(RefreshToken).filter(RefreshToken.user_id == user.id).update({"revoked": True})
     log_audit(db, user_id=user.id, action="password_reset", entity_type="user", entity_id=user.id)

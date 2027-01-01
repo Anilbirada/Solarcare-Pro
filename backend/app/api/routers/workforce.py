@@ -8,8 +8,10 @@ from sqlalchemy.orm import Session, joinedload
 from app.api.deps import get_current_user, require_permission
 from app.core.audit import log_audit
 from app.core.database import get_db
+from app.core.phone import normalize_mobile
 from app.core.rbac import has_permission
-from app.models.auth import User
+from app.core.security import hash_password
+from app.models.auth import Role, User
 from app.models.customers import SolarPlant
 from app.models.operations import DailyProduction, ProductionEmployeeAssignment, QualityInspection, SolarTable
 from app.models.payroll import PayrollPeriod, PayrollRecord, Payslip, SalaryAdvance, SalaryPayment
@@ -96,6 +98,8 @@ class EmployeeCreateIn(BaseModel):
     emergency_contact_name: str | None = None
     emergency_contact_phone: str | None = None
     user_id: int | None = None
+    login_password: str | None = Field(default=None, min_length=8, max_length=128)
+    login_role: str = "worker"
 
 
 class EmployeeUpdateIn(BaseModel):
@@ -341,17 +345,46 @@ def list_employees(include_inactive: bool = False, db: Session = Depends(get_db)
 
 @router.post("/employees", status_code=status.HTTP_201_CREATED)
 def create_employee(payload: EmployeeCreateIn, db: Session = Depends(get_db), current_user: User = Depends(require_permission("workforce:write"))):
+    norm_phone = normalize_mobile(payload.mobile_number)
+    if len(norm_phone) < 10:
+        raise HTTPException(status_code=400, detail="Please enter a valid 10-digit Indian mobile number")
+
+    # Enforce unique mobile number across active employees
+    for existing_emp in db.query(Employee).filter(Employee.is_active.is_(True)).all():
+        if normalize_mobile(existing_emp.mobile_number) == norm_phone:
+            raise HTTPException(status_code=409, detail=f"Mobile number {norm_phone} is already registered to {existing_emp.full_name}")
+
     count = db.query(Employee).count() + 1
     code = f"EMP-{count:03d}"
     while db.query(Employee).filter(Employee.employee_code == code).first():
         count += 1
         code = f"EMP-{count:03d}"
 
-    data = payload.model_dump()
+    data = payload.model_dump(exclude={"login_password", "login_role"})
+    data["mobile_number"] = norm_phone
     if (not data.get("salary_rate") or data["salary_rate"] == 0) and data.get("monthly_salary", 0) > 0:
         data["salary_rate"] = data["monthly_salary"]
     if (not data.get("monthly_salary") or data["monthly_salary"] == 0) and data.get("salary_type") == "fixed_monthly":
         data["monthly_salary"] = data.get("salary_rate", 0)
+
+    # Optionally create linked Mobile Number + Password login account in the same transaction
+    if not data.get("user_id") and payload.login_password:
+        for existing_u in db.query(User).filter(User.phone.isnot(None), User.is_active.is_(True)).all():
+            if normalize_mobile(existing_u.phone) == norm_phone:
+                raise HTTPException(status_code=409, detail="Mobile number is already linked to another active user login")
+        role_obj = db.query(Role).filter(Role.name == payload.login_role).first() or db.query(Role).filter(Role.name == "worker").first()
+        synth_email = f"{norm_phone}@emp.solarcarepro.in"
+        new_user = User(
+            full_name=payload.full_name.strip(),
+            email=synth_email,
+            phone=norm_phone,
+            password_hash=hash_password(payload.login_password),
+            role_id=role_obj.id,
+            is_active=True,
+        )
+        db.add(new_user)
+        db.flush()
+        data["user_id"] = new_user.id
 
     emp = Employee(employee_code=code, employment_status="active", is_active=True, **data)
     db.add(emp)

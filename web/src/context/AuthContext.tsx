@@ -14,7 +14,7 @@ export interface OwnerSetupPayload {
 interface AuthContextValue {
   user: UserInfo | null
   loading: boolean
-  login: (email: string, password: string) => Promise<void>
+  login: (mobileNumber: string, password: string) => Promise<void>
   completeOwnerSetup: (payload: OwnerSetupPayload) => Promise<void>
   logout: () => Promise<void>
   canFinancial: boolean
@@ -37,12 +37,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('solarcare:unauthorized', onUnauth)
   }, [])
 
-  const login = async (email: string, password: string) => {
+  const login = async (mobileNumber: string, password: string) => {
     setLoading(true)
     try {
       const data = await apiRequest<AuthTokens>(
         '/api/v1/auth/login',
-        { method: 'POST', body: JSON.stringify({ email, password }) },
+        { method: 'POST', body: JSON.stringify({ mobile_number: mobileNumber, password }) },
         false,
       )
       saveAuth(data)
