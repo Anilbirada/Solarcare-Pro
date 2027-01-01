@@ -1,0 +1,47 @@
+name: SolarCare Pro Release & Update Pipeline
+
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "Release channel (staging or production)"
+        required: true
+        default: staging
+      release_type:
+        description: "Release type (ota_patch, recommended_full, mandatory_security)"
+        required: true
+        default: ota_patch
+
+jobs:
+  validate-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run Backend Automated Tests
+        working-directory: backend
+        run: |
+          pip install -r requirements.txt
+          pytest -v
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build & Verify Web PWA Bundle
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+
+  release-gate:
+    needs: validate-and-test
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.channel }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish Release Metadata Notice
+        run: |
+          echo "Channel: ${{ github.event.inputs.channel }}"
+          echo "Type: ${{ github.event.inputs.release_type }}"
+          echo "All checks passed. Publish approved OTA patch or signed release APK via Admin Release Dashboard or Shorebird CLI."

@@ -1,0 +1,7 @@
+# Shorebird Code Push Configuration for SolarCare Pro (Flutter Android/iOS)
+# Replace app_id with your Shorebird project ID after running `shorebird init`.
+app_id: solarcare-pro-placeholder
+auto_update: true
+flavors:
+  staging: solarcare-pro-staging
+  production: solarcare-pro-production

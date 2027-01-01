@@ -22,6 +22,7 @@ from app.api.routers import (
     settings as settings_router,
     sync,
     tables_water,
+    updates,
     workforce,
 )
 from app.core.config import settings
@@ -84,6 +85,7 @@ app.include_router(jobs.router)
 app.include_router(workforce.router)
 app.include_router(tables_water.router)
 app.include_router(payroll.router)
+app.include_router(updates.router)
 app.include_router(production.router)
 app.include_router(quality.router)
 app.include_router(assets.router)

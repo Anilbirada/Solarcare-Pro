@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { Image, LogOut, Settings, Shield, Sliders, Smartphone, Upload, UserPlus } from 'lucide-react'
 import { apiRequest, getServerBaseUrl } from '../lib/api'
 import { useAuth } from '../context/AuthContext'
+import { UpdatesPanel } from './UpdatesPage'
 
 interface ProfileProps {
   reducedMotion: boolean
@@ -138,6 +139,9 @@ export function ProfileMediaPage({
 
       {msg && <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-bold">{msg}</div>}
       {err && <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-bold">{err}</div>}
+
+      {/* In-App Update Check & Admin Release Management Dashboard */}
+      <UpdatesPanel />
 
       {/* Android APK Download & Mobile Connect */}
       <div className="bg-gradient-to-r from-emerald-600 to-sky-600 rounded-2xl p-5 text-white shadow-md flex flex-wrap items-center justify-between gap-4">

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { Layout, NavTab } from './components/Layout'
+import { UpdateBanner } from './components/UpdateBanner'
 import { useAuth } from './context/AuthContext'
 import { getServerBaseUrl } from './lib/api'
 import { CustomersPlantsPage } from './pages/CustomersPlantsPage'
@@ -101,6 +102,7 @@ export default function App() {
       liveConnected={liveConnected}
       reducedMotion={reducedMotion}
     >
+      <UpdateBanner refreshSignal={refreshSignal} />
       {renderContent()}
     </Layout>
   )

@@ -33,6 +33,7 @@ from app.models.payroll import (
     SalaryPayment,
 )
 from app.models.media import AuditLog, Document, MediaLibrary, Notification, Photograph
+from app.models.updates import AppDeviceStatus, AppRelease, AppRemoteConfig
 
 __all__ = [
     "Role",
@@ -84,4 +85,7 @@ __all__ = [
     "Notification",
     "AuditLog",
     "MediaLibrary",
+    "AppRelease",
+    "AppDeviceStatus",
+    "AppRemoteConfig",
 ]
